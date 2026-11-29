@@ -1471,8 +1471,25 @@ def _top_companies_html(top: list[tuple]) -> str:
     return items
 
 
+def _firm_aliases(jobs: list[dict]) -> dict:
+    """firm display name -> its other names from data/orgs.csv (search_term + aliases), for the Ask box ('carlyle', 'cppib')."""
+    by_org: dict = {}
+    for key, r in _load_org_meta().items():
+        by_org.setdefault((r.get("org_name") or "").strip(), set()).add(key)
+    meta = _load_org_meta()
+    out = {}
+    for f in sorted({j.get("firm") or j["company"] for j in jobs}):
+        r = meta.get(f.lower()) or _match_org(meta, f.lower())   # firms shown under a feed name ('CPP Investments | Investissements RPC')
+        org = (r or {}).get("org_name", f).strip() if r else f
+        extra = sorted(k for k in by_org.get(org, set()) | by_org.get(f, set()) | ({org.lower()} if org != f else set()) if k and k != f.lower())
+        if extra:
+            out[f] = extra
+    return out
+
+
 def generate_html(jobs: list[dict]) -> None:
     stats    = _stats(jobs)
+    firm_aliases_json = json.dumps(_firm_aliases(jobs), ensure_ascii=False).replace("</", "<\\/")
     fram     = fram_picks_for(jobs)
     rows     = _rows_html(jobs, {_norm_url(p["job"]["url"]) for p in fram})
     fram_html = _fram_strip_html(fram)
@@ -1587,11 +1604,30 @@ def generate_html(jobs: list[dict]) -> None:
   .table-toolbar {{ display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .8rem;
                     padding: .95rem 1.2rem; border-top: 1px solid var(--line); }}
   .table-toolbar h2 {{ font-family: var(--font-display); font-size: 1.02rem; font-weight: 700; letter-spacing: -.015em; }}
-  .search {{ position: relative; flex: 1 1 280px; max-width: 420px; }}
-  .search svg {{ position: absolute; left: .8rem; top: 50%; transform: translateY(-50%); color: var(--muted); }}
-  #searchBox {{ width: 100%; padding: .62rem .9rem .62rem 2.2rem; border: 1px solid var(--line); border-radius: 7px; font-size: .82rem;
-                outline: none; background: var(--white); color: var(--ink); }}
-  #searchBox:focus {{ border-color: var(--purple); box-shadow: 0 0 0 3px var(--purple-100); }}
+  /* ── Ask box: plain-English search under "All Roles" ── */
+  .ask {{ padding: 0 1.2rem 1.15rem; }}
+  .ask-box {{ display: flex; align-items: center; gap: .65rem; background: linear-gradient(140deg, var(--purple-50), var(--white) 70%); border: 1.5px solid var(--purple-200);
+              border-radius: 12px; padding: .4rem .4rem .4rem 1rem; box-shadow: 0 6px 18px rgba(117,69,191,.08); transition: border-color .12s, box-shadow .12s; }}
+  .ask-box:focus-within {{ border-color: var(--purple); box-shadow: 0 0 0 4px var(--purple-100), 0 6px 18px rgba(117,69,191,.10); }}
+  .ask-icon {{ color: var(--purple); display: flex; flex-shrink: 0; }}
+  #searchBox {{ flex: 1; min-width: 0; border: 0; background: transparent; font-size: .98rem; padding: .78rem 0; outline: none; color: var(--ink); }}
+  #searchBox::placeholder {{ color: #9b93a8; }}
+  #searchBox::-webkit-search-cancel-button {{ cursor: pointer; }}
+  .ask-go {{ flex-shrink: 0; background: var(--purple); color: #fff; border: 0; border-radius: 8px; padding: .75rem 1.15rem; font-size: .84rem; font-weight: 600; cursor: pointer; }}
+  .ask-go:hover {{ background: var(--purple-dk); }}
+  .ask-suggest {{ display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; margin-top: .75rem; }}
+  .ask-suggest .lbl {{ font-size: .66rem; text-transform: uppercase; letter-spacing: .14em; font-weight: 700; color: var(--muted); margin-right: .25rem; }}
+  .ask-suggest button {{ border: 1px solid var(--line); background: var(--white); color: var(--ink-2); border-radius: 999px; padding: .34rem .78rem; font-size: .74rem; cursor: pointer; }}
+  .ask-suggest button:hover {{ border-color: #d6c4f0; color: var(--purple); background: var(--purple-50); }}
+  .ask-reply {{ display: flex; flex-direction: column; gap: .45rem; margin-top: .85rem; }}
+  .ask-reply[hidden], .ask-suggest[hidden] {{ display: none; }}
+  .ask-q {{ align-self: flex-end; max-width: 85%; background: var(--purple); color: #fff; border-radius: 12px 12px 3px 12px; padding: .5rem .85rem; font-size: .82rem; }}
+  .ask-a {{ align-self: flex-start; max-width: 92%; display: flex; gap: .55rem; align-items: flex-start; background: var(--tag-bg); color: var(--ink); border-radius: 12px 12px 12px 3px;
+            padding: .6rem .9rem; font-size: .82rem; line-height: 1.55; }}
+  .ask-a .dot {{ color: var(--purple); flex-shrink: 0; }}
+  .ask-a b {{ color: var(--purple); }}
+  .ask-a .undo {{ color: var(--purple); font-weight: 600; cursor: pointer; background: none; border: 0; font-size: inherit; padding: 0; margin-left: .2rem; }}
+  .ask-a .undo:hover {{ text-decoration: underline; }}
 
   .filter-bar {{ display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; padding: .85rem 1.2rem; border-top: 1px solid var(--line);
                  background: #fcfbfd; border-radius: 0 0 10px 10px; }}
@@ -1735,7 +1771,10 @@ def generate_html(jobs: list[dict]) -> None:
     .hero-side p {{ display: none; }}
     .hero-side img {{ margin-bottom: 0; height: 28px; }}
     .pill-label {{ width: 100%; }}
-    .search {{ max-width: none; }}
+    .ask {{ padding: 0 1rem 1rem; }}
+    .ask-box {{ flex-wrap: wrap; padding: .4rem .4rem .4rem .85rem; }}
+    #searchBox {{ font-size: 16px; }}
+    .ask-go {{ width: 100%; }}
     #dateToggle {{ margin-left: 0; }}
     #jobsTable thead {{ position: static; margin-bottom: .6rem; }}
     #tableBody tr {{ grid-template-columns: 38px minmax(0, 1fr); grid-template-areas: "logo title" "logo firm" "tags tags" "date date"; padding: 1rem; column-gap: .8rem; }}
@@ -1818,10 +1857,22 @@ document.getElementById("gate-btn").addEventListener("click", openBoard);
               </div>
             </div>
           </div>
-          <label class="search">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-            <input id="searchBox" type="search" placeholder="Search by role, firm or location" aria-label="Search roles" />
-          </label>
+        </div>
+        <div class="ask">
+          <form class="ask-box" id="askForm" role="search">
+            <span class="ask-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg></span>
+            <input id="searchBox" type="search" autocomplete="off" enterkeyhint="search" placeholder="Describe the role you're looking for…" aria-label="Describe the role you're looking for" />
+            <button type="submit" class="ask-go">Search <span aria-hidden="true">&rarr;</span></button>
+          </form>
+          <div class="ask-suggest" id="askSuggest">
+            <span class="lbl">Try</span>
+            <button type="button" data-q="Senior private equity roles in New York">Senior private equity roles in New York</button>
+            <button type="button" data-q="Analyst roles at pensions">Analyst roles at pensions</button>
+            <button type="button" data-q="Private credit VP or director roles">Private credit VP or director roles</button>
+            <button type="button" data-q="Investor relations roles">Investor relations roles</button>
+            <button type="button" data-q="New jobs in Toronto this month">New jobs in Toronto this month</button>
+          </div>
+          <div class="ask-reply" id="askReply" hidden aria-live="polite"></div>
         </div>
         <div class="filter-bar" id="filterBar"></div>
       </div>
@@ -1867,6 +1918,7 @@ document.getElementById("gate-btn").addEventListener("click", openBoard);
 </main>
 
 <script>
+const FIRM_ALIASES = {firm_aliases_json};   // from data/orgs.csv: firm -> other names it goes by
 // ── Search, pills, multi-select filters, chips ──
 const searchBox = document.getElementById("searchBox");
 const tableBody = document.getElementById("tableBody");
@@ -1889,6 +1941,10 @@ const sectorSel = new Set();   // empty = All; otherwise any of the core sector 
 const sideSel = new Set();     // empty = All; "LP" and/or "GP" (multi-select)
 let framOnly = false;          // true = only the Fram Selections roles
 let newRange = 0;      // 0 = all jobs, 7, or 30
+// Ask box state: keyword groups (each group = alternatives; every group must match, or any group when textAny),
+// and exact sectors outside the five core pills (Pension / Retirement, Hedge Fund …)
+let textTerms = [], textAny = false, textLabel = "";
+const nlTypes = new Set();
 
 const bucketOf = r => CORE_SECTORS.includes(r.dataset.sector) ? r.dataset.sector : "Other";
 
@@ -1903,14 +1959,21 @@ function daysAgo(row) {{
 }}
 function inRange(row, n) {{ const a = daysAgo(row); return a !== null && a >= -1 && a <= n; }}
 
+function hayOf(r) {{ return r._hay || (r._hay = (r.textContent + " " + (r.dataset.sector || "") + " " + (r.dataset.seniority || "") + " " + (r.dataset.metro || "")).toLowerCase()); }}
+function termsMatch(r) {{
+  if (!textTerms.length) return true;
+  const h = hayOf(r), hit = g => g.some(t => t(h));
+  return textAny ? textTerms.some(hit) : textTerms.every(hit);
+}}
+
 function passes(row, ignore) {{
-  const q = searchBox.value.toLowerCase().trim();
-  if (q && !row.textContent.toLowerCase().includes(q)) return false;
+  if (!termsMatch(row)) return false;
   for (const f of FILTERS) {{
     const sel = selected[f.key];
     if (sel && sel.size && !f.get(row).some(v => sel.has(v))) return false;
   }}
   if (ignore !== "sector" && sectorSel.size && !sectorSel.has(bucketOf(row))) return false;
+  if (ignore !== "sector" && nlTypes.size && !nlTypes.has(row.dataset.sector)) return false;
   if (ignore !== "side" && sideSel.size && !sideSel.has(row.dataset.side)) return false;
   if (framOnly && row.dataset.fram !== "1") return false;
   if (newRange && !inRange(row, newRange)) return false;
@@ -1924,6 +1987,7 @@ function buildPills() {{
     const b = document.createElement("button"); b.type = "button"; b.className = "pill"; b.dataset.v = v;
     b.innerHTML = label + ' <span class="n"></span>';
     b.addEventListener("click", () => {{
+      nlTypes.clear();
       if (v === "") sectorSel.clear(); else if (sectorSel.has(v)) sectorSel.delete(v); else sectorSel.add(v);
       filterTable();
     }});
@@ -1954,7 +2018,7 @@ function updatePills(rows) {{
     if (passes(r, "side")) {{ const k = r.dataset.side || "none"; bySide[k] = (bySide[k] || 0) + 1; bySide[""] = (bySide[""] || 0) + 1; }}
   }});
   document.querySelectorAll("#sectorPills .pill").forEach(b => {{
-    b.classList.toggle("active", b.dataset.v === "" ? sectorSel.size === 0 : sectorSel.has(b.dataset.v));
+    b.classList.toggle("active", b.dataset.v === "" ? sectorSel.size === 0 && nlTypes.size === 0 : sectorSel.has(b.dataset.v));
     b.querySelector(".n").textContent = bySector[b.dataset.v] || 0;
   }});
   const fbn = document.getElementById("framBtn"); if (fbn) fbn.classList.toggle("active", framOnly);
@@ -2045,6 +2109,7 @@ function clearEverything() {{
   FILTERS.forEach(f => f._reset && f._reset());
   FILTERS.forEach(f => f._update && f._update());
   window.setNewRange(0); sectorSel.clear(); sideSel.clear(); framOnly = false; searchBox.value = "";
+  nlTypes.clear(); textTerms = []; textAny = false; textLabel = ""; askReply.hidden = true; askSuggest.hidden = false;
   filterTable();
 }}
 
@@ -2055,8 +2120,8 @@ function renderChips(visible) {{
   if (framOnly) chips.push(["Fram Selections", () => {{ framOnly = false; }}]);
   if (newRange) chips.push(["New jobs: past " + newRange + " days", () => window.setNewRange(0)]);
   FILTERS.forEach(f => selected[f.key].forEach(v => chips.push([v, () => f._remove(v)])));
-  const q = searchBox.value.trim();
-  if (q) chips.push(["“" + q + "”", () => {{ searchBox.value = ""; }}]);
+  nlTypes.forEach(v => chips.push([v, () => nlTypes.delete(v)]));
+  if (textTerms.length) chips.push(["“" + textLabel + "”" + (textAny ? " (any word)" : ""), () => {{ textTerms = []; textAny = false; textLabel = ""; }}]);
   resultLine.innerHTML = "";
   const c = document.createElement("span"); c.className = "count";
   const first = (page - 1) * PAGE_SIZE + 1, last = Math.min(page * PAGE_SIZE, visible);
@@ -2206,7 +2271,226 @@ document.querySelectorAll(".view-tab").forEach(t => t.addEventListener("click", 
 // Sidebar "Top hiring organizations": same as clicking the name in the directory
 document.querySelectorAll(".company-chip[data-firm]").forEach(b => b.addEventListener("click", () => showOrg(b.dataset.firm)));
 
-searchBox.addEventListener("input", filterTable);
+// ── Ask box: plain-English search. A sentence becomes the board's own filters (shown as removable chips) plus keywords.
+//    Runs entirely in the page: sectors / institution types, seniority, cities, firm names, LP / GP, recency, Fram picks;
+//    leftover words must all appear in the role (title, firm, location, tags). Nothing is sent anywhere. ──
+const askReply = document.getElementById("askReply");
+const askForm = document.getElementById("askForm");
+const askSuggest = document.getElementById("askSuggest");
+
+const ASK_CORE = {{ "private equity": "Private Equity", "pe": "Private Equity", "buyout": "Private Equity", "buyouts": "Private Equity",
+  "growth equity": "Growth Equity", "growth": "Growth Equity", "venture capital": "Venture Capital", "venture": "Venture Capital", "vc": "Venture Capital",
+  "private credit": "Private Credit", "credit": "Private Credit", "direct lending": "Private Credit", "private debt": "Private Credit", "debt": "Private Credit",
+  "multi-strategy": "Multi-strategy Alternatives", "multi strategy": "Multi-strategy Alternatives", "multistrategy": "Multi-strategy Alternatives",
+  "multi-strat": "Multi-strategy Alternatives", "multi strat": "Multi-strategy Alternatives", "multi-manager": "Multi-strategy Alternatives", "multi manager": "Multi-strategy Alternatives" }};
+// when an institution type or a firm is named too, an asset class is read as words in the title instead (e.g. "private equity roles at pensions")
+const ASK_CORE_WORDS = {{ "Private Equity": ["private equity", "buyout"], "Growth Equity": ["growth"], "Venture Capital": ["venture"],
+  "Private Credit": ["credit", "lending", "debt"], "Multi-strategy Alternatives": ["multi-strat", "multi strat", "multi-strategy", "multi-manager"] }};
+const ASK_TYPES = {{ "pension": "Pension / Retirement", "pensions": "Pension / Retirement", "pension fund": "Pension / Retirement", "pension funds": "Pension / Retirement",
+  "pension plan": "Pension / Retirement", "pension plans": "Pension / Retirement", "retirement system": "Pension / Retirement", "retirement": "Pension / Retirement",
+  "endowment": "Endowment / Foundation", "endowments": "Endowment / Foundation", "foundation": "Endowment / Foundation", "foundations": "Endowment / Foundation",
+  "university": "Endowment / Foundation", "universities": "Endowment / Foundation", "family office": "Family Office", "family offices": "Family Office",
+  "sovereign wealth": "Sovereign Wealth", "sovereign wealth fund": "Sovereign Wealth", "sovereign wealth funds": "Sovereign Wealth", "sovereign": "Sovereign Wealth", "swf": "Sovereign Wealth",
+  "hedge fund": "Hedge Fund", "hedge funds": "Hedge Fund", "ocio": "Investment Consultant / OCIO", "investment consultant": "Investment Consultant / OCIO",
+  "investment consultants": "Investment Consultant / OCIO", "consultant": "Investment Consultant / OCIO", "consultants": "Investment Consultant / OCIO",
+  "wealth management": "Wealth Management", "wealth manager": "Wealth Management", "wealth managers": "Wealth Management", "private wealth": "Wealth Management", "ria": "Wealth Management",
+  "real estate": "Real Estate", "reit": "Real Estate", "secondaries": "Secondaries" }};
+const L_IN = "Intern / Entry", L_AN = "Analyst / Associate", L_SR = "Senior Associate / Manager", L_VP = "Director / VP / Principal", L_EX = "Executive / Head";
+const ASK_LEVELS = {{ "intern": [L_IN], "interns": [L_IN], "internship": [L_IN], "internships": [L_IN], "entry level": [L_IN], "entry-level": [L_IN], "graduate": [L_IN],
+  "new grad": [L_IN], "campus": [L_IN], "student": [L_IN], "students": [L_IN], "junior": [L_IN, L_AN],
+  "analyst": [L_AN], "analysts": [L_AN], "associate": [L_AN], "associates": [L_AN],
+  "senior analyst": [L_SR], "senior analysts": [L_SR], "senior associate": [L_SR], "senior associates": [L_SR], "avp": [L_SR], "assistant vice president": [L_SR],
+  "mid-level": [L_SR], "mid level": [L_SR],
+  "vp": [L_VP], "vps": [L_VP], "vice president": [L_VP], "vice presidents": [L_VP], "svp": [L_VP], "senior vice president": [L_VP],
+  "director": [L_VP], "directors": [L_VP], "principal": [L_VP], "principals": [L_VP],
+  "managing director": [L_EX], "managing directors": [L_EX], "md": [L_EX], "mds": [L_EX], "head": [L_EX], "head of": [L_EX], "executive": [L_EX], "executives": [L_EX],
+  "c-suite": [L_EX], "leadership": [L_EX], "partner": [L_EX],
+  "senior": [L_SR, L_VP, L_EX], "experienced": [L_SR, L_VP, L_EX], "seasoned": [L_SR, L_VP, L_EX] }};
+const ASK_SIDE = {{ "lp": "LP", "lps": "LP", "allocator": "LP", "allocators": "LP", "limited partner": "LP", "limited partners": "LP", "asset owner": "LP", "asset owners": "LP",
+  "gp": "GP", "gps": "GP", "general partner": "GP", "general partners": "GP", "direct investing": "GP", "fund manager": "GP", "fund managers": "GP" }};
+const ASK_NEW = {{ "new": 7, "newest": 7, "latest": 7, "recent": 7, "recently posted": 7, "just posted": 7, "this week": 7, "past week": 7, "last week": 7,
+  "last 7 days": 7, "past 7 days": 7, "today": 7, "yesterday": 7, "this month": 30, "past month": 30, "last month": 30, "last 30 days": 30, "past 30 days": 30 }};
+const ASK_FRAM = ["fram picks", "fram pick", "fram selections", "fram selection", "fram", "curated", "hand-picked", "handpicked", "hand picked"];
+const ASK_METRO_EXTRA = {{ "New York": ["nyc", "ny", "manhattan", "new york city", "brooklyn"],
+  "San Francisco Bay Area": ["san francisco", "sf", "bay area", "silicon valley", "palo alto", "menlo park", "san jose"],
+  "Los Angeles": ["la", "l.a.", "santa monica", "socal"], "Washington, DC": ["washington", "dc", "d.c.", "washington dc"],
+  "Miami / South Florida": ["miami", "south florida", "florida", "palm beach"], "Fairfield County, CT": ["fairfield", "greenwich", "stamford"],
+  "Hartford / New Haven, CT": ["hartford", "new haven"], "Dallas–Fort Worth": ["dallas", "fort worth", "dfw"], "Research Triangle, NC": ["raleigh", "durham", "research triangle"] }};
+const ASK_REGIONS = {{ "canada": m => /Other Canada|Toronto|Vancouver|Montreal|Ottawa|Calgary|Edmonton|Winnipeg/.test(m), "canadian": m => /Other Canada|Toronto|Vancouver|Montreal|Ottawa|Calgary|Edmonton|Winnipeg/.test(m),
+  "connecticut": m => /, CT$/.test(m), "ct": m => /, CT$/.test(m), "texas": m => /Dallas|Houston|Austin|San Antonio/.test(m),
+  "california": m => /Los Angeles|San Francisco|San Diego/.test(m), "remote": m => m === "Remote / Unknown" }};
+// words that name a phrase better matched in the role itself
+const ASK_PHRASES = {{ "investor relations": ["investor relations"], "ir": ["investor relations"], "portfolio manager": ["portfolio manager"], "pm": ["portfolio manager"],
+  "investment officer": ["investment officer"], "real assets": ["real assets"], "infrastructure": ["infrastructure"], "infra": ["infrastructure"],
+  "fund of funds": ["fund of funds"], "co-investment": ["co-invest"], "co-invest": ["co-invest"], "coinvest": ["co-invest"], "quant": ["quant"], "quantitative": ["quant"],
+  "cio": ["chief investment officer", "cio"], "chief investment officer": ["chief investment officer", "cio"], "cfo": ["chief financial officer", "cfo"],
+  "coo": ["chief operating officer", "coo"], "operations": ["operation"], "ops": ["operation"], "esg": ["esg", "sustainab", "impact"], "impact": ["impact"],
+  "risk": ["risk"], "data": ["data"], "research": ["research"], "fundraising": ["fundraising", "capital formation", "investor relations"],
+  "capital formation": ["capital formation"], "new jersey": ["new jersey", " nj"] }};
+const ASK_STOP = new Set(("show me find get give list search searching looking look want need needs i im i'm am a an the and or of in at for to on with within from by near " +
+  "around based any all some role roles job jobs position positions opening openings opportunity opportunities career careers work working hiring hire firm firms " +
+  "company companies org orgs organization organizations that are is there what which who where please like something interested into level type kind open available " +
+  "currently my our me us you can could would should do does posted post listing listings investment investments investing alternative alternatives " +
+  "space side team teams area areas located office offices us usa").split(" "));
+const FIRM_GENERIC = new Set("management capital partners group investments investment advisors advisers associates asset alternatives global holdings company co llc lp inc corporation corp the of trust plc ag limited ltd fund funds financial".split(" "));
+const FIRM_TOO_COMMON = new Set("general strategic public state city private first national american new bridge silver blue brown".split(" "));
+
+let ASK_LEX = null;
+const escRe = t => t.replace(/[.*+?^${{}}()|[\\]\\\\]/g, "\\\\$&");
+function buildLexicon() {{
+  const L = [];
+  const add = (key, kind, val) => {{ key = key.toLowerCase().trim(); if (key) L.push({{ key, kind, val, re: new RegExp("(^|[^a-z0-9])" + escRe(key) + "(?=$|[^a-z0-9])", "g") }}); }};
+  const firms = Object.keys((FILTERS.find(f => f.key === "company") || {{}})._labs || {{}});
+  firms.forEach(name => {{
+    const lower = name.toLowerCase();
+    add(lower, "company", name);
+    (FIRM_ALIASES[name] || []).forEach(a => add(a, "company", name));
+    lower.split(/\\s*\\|\\s*/).forEach(part => {{
+      const paren = part.match(/\\(([^)]+)\\)/);
+      if (paren && !FIRM_GENERIC.has(paren[1].trim())) add(paren[1], "company", name);
+      const base = part.replace(/\\([^)]*\\)/g, " ").replace(/[,.]/g, " ").trim();
+      add(base, "company", name);
+      const w = base.split(/\\s+/);
+      while (w.length > 1 && FIRM_GENERIC.has(w[w.length - 1])) w.pop();
+      if (w[0] === "the" && w.length > 1) w.shift();
+      const short = w.join(" ");
+      if (short !== base && short.length >= 3 && !FIRM_TOO_COMMON.has(short)) add(short, "company", name);
+    }});
+  }});
+  const metros = Object.keys((FILTERS.find(f => f.key === "metro") || {{}})._labs || {{}});
+  metros.forEach(m => {{
+    if (/^Other |Remote/.test(m)) return;
+    add(m, "metro", [m]);
+    m.split(/\\s*[,\\/–]\\s*/).forEach(part => {{ if (part.length >= 3 && !/^(CT|NC|DC)$/.test(part)) add(part, "metro", [m]); }});
+    (ASK_METRO_EXTRA[m] || []).forEach(a => add(a, "metro", [m]));
+  }});
+  Object.entries(ASK_REGIONS).forEach(([k, test]) => {{ const ms = metros.filter(test); if (ms.length) add(k, "metro", ms); }});
+  Object.entries(ASK_CORE).forEach(([k, v]) => add(k, "core", v));
+  Object.entries(ASK_TYPES).forEach(([k, v]) => add(k, "type", v));
+  Object.entries(ASK_LEVELS).forEach(([k, v]) => add(k, "level", v));
+  Object.entries(ASK_SIDE).forEach(([k, v]) => add(k, "side", v));
+  Object.entries(ASK_NEW).forEach(([k, v]) => add(k, "new", v));
+  ASK_FRAM.forEach(k => add(k, "fram", true));
+  Object.entries(ASK_PHRASES).forEach(([k, v]) => add(k, "phrase", v));
+  // longest phrase first, so "new york" beats "new" and "senior associate" beats "senior"
+  L.sort((a, b) => b.key.length - a.key.length);
+  return L;
+}}
+
+function parseAsk(text) {{
+  ASK_LEX = ASK_LEX || buildLexicon();
+  const p = {{ core: [], types: new Set(), levels: new Set(), metros: new Set(), companies: new Set(), side: new Set(), newRange: 0, fram: false, terms: [], words: [] }};
+  let q = " " + text.toLowerCase().replace(/[’‘]/g, "'").replace(/[“”"]/g, " ").replace(/\\s+/g, " ") + " ";
+  for (const e of ASK_LEX) {{
+    e.re.lastIndex = 0;
+    if (!e.re.test(q)) continue;
+    e.re.lastIndex = 0;
+    q = q.replace(e.re, "$1 ");
+    if (e.kind === "company") p.companies.add(e.val);
+    else if (e.kind === "metro") e.val.forEach(m => p.metros.add(m));
+    else if (e.kind === "core") {{ if (!p.core.some(c => c.val === e.val)) p.core.push({{ val: e.val, key: e.key }}); }}
+    else if (e.kind === "type") p.types.add(e.val);
+    else if (e.kind === "level") e.val.forEach(l => p.levels.add(l));
+    else if (e.kind === "side") p.side.add(e.val);
+    else if (e.kind === "new") p.newRange = Math.max(p.newRange, e.val);
+    else if (e.kind === "fram") p.fram = true;
+    else if (e.kind === "phrase") {{ p.terms.push(e.val); p.words.push(e.key); }}
+  }}
+  q.split(/[^a-z0-9+#&'-]+/).map(t => t.replace(/^['-]+|['-]+$/g, "")).filter(t => t.length >= 2 && !ASK_STOP.has(t)).forEach(t => {{
+    const alts = [t]; if (t.length > 3 && t.endsWith("s")) alts.push(t.slice(0, -1));
+    p.terms.push(alts); p.words.push(t);
+  }});
+  // "private equity roles at pensions" / "credit roles at Blackstone": the asset class becomes words in the title
+  p.sectors = new Set();
+  p.core.forEach(c => {{
+    if (p.types.size || p.companies.size) {{ p.terms.push(ASK_CORE_WORDS[c.val]); p.words.push(c.key); }}
+    else p.sectors.add(c.val);
+  }});
+  return p;
+}}
+
+function setPicks(key, vals) {{
+  const f = FILTERS.find(x => x.key === key);
+  if (!f || !selected[key]) return [];
+  const ok = [...vals].filter(v => f._labs[v]);
+  ok.forEach(v => {{ selected[key].add(v); f._labs[v]._cb.checked = true; }});
+  return ok;
+}}
+const matchedRows = () => Array.from(tableBody.rows).filter(r => r._match);
+
+function runAsk(text) {{
+  text = (text || "").trim();
+  // each question starts from a clean board, like a new turn in a chat
+  FILTERS.forEach(f => f._reset && f._reset());
+  sectorSel.clear(); sideSel.clear(); nlTypes.clear(); framOnly = false; window.setNewRange(0);
+  textTerms = []; textAny = false; textLabel = "";
+  if (!text) {{ askReply.hidden = true; askSuggest.hidden = false; filterTable(); return; }}
+  const p = parseAsk(text);
+  p.sectors.forEach(v => sectorSel.add(v));
+  p.types.forEach(v => nlTypes.add(v));
+  p.side.forEach(v => sideSel.add(v));
+  framOnly = p.fram;
+  if (p.newRange) window.setNewRange(p.newRange);
+  const levels = setPicks("seniority", p.levels), metros = setPicks("metro", p.metros), companies = setPicks("company", p.companies);
+  textTerms = p.terms.map(g => g.map(a => {{
+    a = a.trim();
+    if (a.length > 3) return h => h.includes(a);
+    const re = new RegExp("(^|[^a-z0-9])" + escRe(a) + "(?=$|[^a-z0-9])");
+    return h => re.test(h);
+  }}));
+  textLabel = p.words.join(" ");
+  filterTable();
+  // nothing found: loosen the question one step at a time and say so in the reply
+  let relaxed = "";
+  if (!matchedRows().length && textTerms.length > 1) {{ textAny = true; filterTable(); if (matchedRows().length) relaxed = "any"; }}
+  const structured = sectorSel.size || nlTypes.size || sideSel.size || framOnly || newRange || levels.length || metros.length || companies.length;
+  if (!matchedRows().length && textTerms.length && structured) {{
+    const keep = [textTerms, textAny, textLabel];
+    textTerms = []; textAny = false; filterTable();
+    if (matchedRows().length) relaxed = "dropped:" + keep[2];
+    else {{ [textTerms, textAny, textLabel] = keep; filterTable(); }}
+  }}
+  showReply(text, p, {{ levels, metros, companies }}, relaxed);
+}}
+
+function showReply(text, p, picked, relaxed) {{
+  const rows = matchedRows(), n = rows.length, orgs = new Set(rows.map(r => r.dataset.company)).size;
+  const parts = [...p.sectors, ...p.types, ...picked.levels, ...picked.companies];
+  if (picked.metros.length) parts.push(picked.metros.length > 3 ? picked.metros.length + " locations" : picked.metros.join(" / "));
+  p.side.forEach(v => parts.push(v === "LP" ? "Allocator / LP" : "Direct / GP"));
+  if (p.newRange) parts.push("posted in the past " + p.newRange + " days");
+  if (p.fram) parts.push("Fram Selections");
+  if (textTerms.length) parts.push("“" + textLabel + "”");
+  const dropped = (relaxed || "").startsWith("dropped:") ? relaxed.slice(8) : "";
+  askReply.innerHTML = "";
+  const qb = document.createElement("div"); qb.className = "ask-q"; qb.textContent = text;
+  const ab = document.createElement("div"); ab.className = "ask-a";
+  const dot = document.createElement("span"); dot.className = "dot"; dot.textContent = "✦";
+  const body = document.createElement("span");
+  const add = (t, bold) => {{ const el = document.createElement(bold ? "b" : "span"); el.textContent = t; body.appendChild(el); }};
+  if (n) {{
+    add("Found "); add(n + (n === 1 ? " role" : " roles"), true);
+    add(" at " + orgs + (orgs === 1 ? " organization" : " organizations"));
+    if (parts.length) add(" for " + parts.join(" · "));
+    if (dropped) add(". None mention “" + dropped + "”, so these are all of them.");
+    else add(textAny ? ". No role matched every word, so these match at least one." : ". Adjust the filters below to refine.");
+  }} else {{
+    add("No roles match " + (parts.length ? parts.join(" · ") : "that") + ". Try fewer words, a nearby city, or remove a filter below.");
+  }}
+  const undo = document.createElement("button"); undo.type = "button"; undo.className = "undo"; undo.textContent = "Clear";
+  undo.addEventListener("click", () => {{ searchBox.value = ""; clearEverything(); searchBox.focus(); }});
+  body.appendChild(document.createTextNode(" ")); body.appendChild(undo);
+  ab.appendChild(dot); ab.appendChild(body);
+  askReply.appendChild(qb); askReply.appendChild(ab); askReply.hidden = false;
+  askSuggest.hidden = true;   // like a chat: examples until the first question, then the answer
+}}
+
+askForm.addEventListener("submit", e => {{ e.preventDefault(); runAsk(searchBox.value); }});
+searchBox.addEventListener("input", () => {{
+  // emptying the box (or its ✕) drops the keywords from the last question; the other filters stay until changed
+  if (!searchBox.value.trim() && (textTerms.length || !askReply.hidden)) {{ textTerms = []; textAny = false; textLabel = ""; askReply.hidden = true; askSuggest.hidden = false; filterTable(); }}
+}});
+document.querySelectorAll("#askSuggest button[data-q]").forEach(b => b.addEventListener("click", () => {{ searchBox.value = b.dataset.q; runAsk(b.dataset.q); }}));
 buildPills();
 buildFilters();
 buildNewJobs();
