@@ -1751,7 +1751,7 @@ def generate_html(jobs: list[dict]) -> None:
   <div style="background:#fff;padding:2.4rem 2rem 2rem;width:380px;max-width:100%;text-align:center;border-radius:14px;box-shadow:0 30px 80px rgba(0,0,0,.35);">
     <img src="https://framcompany.com/assets/fram-logo-BYQ0yDsY.png" alt="FRAM Partners" style="height:30px;margin:0 auto 1.4rem;display:block;" />
     <div class="eyebrow" style="color:var(--muted);">iConnections &times; Fram</div>
-    <h2 style="font-family:var(--font-display);font-size:1.45rem;font-weight:700;letter-spacing:-.03em;color:var(--ink);margin:.5rem 0 1.6rem;">Allocator Job Board</h2>
+    <h2 style="font-family:var(--font-display);font-size:1.45rem;font-weight:700;letter-spacing:-.03em;color:var(--ink);margin:.5rem 0 1.6rem;">Alternative Investment Job Board</h2>
     <button id="gate-btn" style="width:100%;padding:.8rem;background:var(--purple);color:#fff;border:none;border-radius:8px;font-size:.88rem;font-weight:600;cursor:pointer;">View jobs &rarr;</button>
   </div>
 </div>
@@ -1771,7 +1771,7 @@ document.getElementById("gate-btn").addEventListener("click", openBoard);
     <img class="logo-ic" src="assets/iconnections_logo_white.png" alt="iConnections" />
     <span class="divider"></span>
     <img class="logo-fram" src="https://raw.githubusercontent.com/kamitchell588/allocator-jobs/main/Fram_F_Logo_WhitePNG%20(1).png" alt="FRAM Partners" />
-    <span class="crumb">Allocator Talent</span>
+    <span class="crumb">Alternative Investment Talent</span>
   </div>
 </header>
 
@@ -1779,9 +1779,9 @@ document.getElementById("gate-btn").addEventListener("click", openBoard);
 
   <section class="hero">
     <div style="position:relative;z-index:1;">
-      <div class="eyebrow">iConnections &times; Fram &middot; Allocator Talent</div>
+      <div class="eyebrow">iConnections &times; Fram &middot; Alternative Investment Talent</div>
       <h1>Alternative Investment Jobs</h1>
-      <p>Investment roles at endowments, pensions, family offices, sovereign wealth funds and private markets firms across the US &amp; Canada.</p>
+      <p>Investment roles across private markets, hedge funds, endowments, pensions, family offices and sovereign wealth funds in the US &amp; Canada.</p>
       <div class="hero-stats">
         <div><b>{stats["total"]}</b><span>open roles</span></div>
         <div><b>{stats["orgs"]}</b><span>organizations</span></div>
@@ -1860,7 +1860,7 @@ document.getElementById("gate-btn").addEventListener("click", openBoard);
   </div>
 
   <footer>
-    <span>iConnections &times; Fram &middot; Allocator job board &middot; Updated {updated}</span>
+    <span>iConnections &times; Fram &middot; Alternative investment job board &middot; Updated {updated}</span>
     <span class="legend"><span class="row-star">&#9733;</span> Posted in the past 30 days</span>
   </footer>
 
