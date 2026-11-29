@@ -1484,7 +1484,7 @@ def generate_html(jobs: list[dict]) -> None:
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Institutional Allocator Jobs — FRAM Partners</title>
+<title>Alternative Investment Jobs — FRAM Partners</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -1780,7 +1780,7 @@ document.getElementById("gate-btn").addEventListener("click", openBoard);
   <section class="hero">
     <div style="position:relative;z-index:1;">
       <div class="eyebrow">iConnections &times; Fram &middot; Allocator Talent</div>
-      <h1>Institutional allocator jobs.</h1>
+      <h1>Alternative Investment Jobs</h1>
       <p>Investment roles at endowments, pensions, family offices, sovereign wealth funds and private markets firms across the US &amp; Canada.</p>
       <div class="hero-stats">
         <div><b>{stats["total"]}</b><span>open roles</span></div>
