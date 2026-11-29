@@ -78,9 +78,9 @@ Farallon Capital Management,P1,Hedge Fund,United States,"San Francisco, CA",64.5
 Valor Equity Partners,P1,Private Equity,United States,"Chicago, IL",63.5,,,,,N,Valor Equity Partners,No jobs returned,No match in batch 1; check name or board,1,,Y,batch1-daily
 Bridge Investment Group,P1,Real Estate,United States,"Sandy, UT",62.7,,bridgeig.com,,,N,Bridge Investment Group,Covered by Apify,Returned jobs in batch 1; domain locked,1,,Y,batch1-daily
 Blackstone Private Credit,P1,Private Credit,United States,"New York, NY",57.9,,blackstone.com,,,N,Blackstone,Covered by Apify,Returned jobs in batch 1; domain locked,1,,Y,batch1-daily
-CPP Investments,P1,Pension / Retirement,Canada,,,Older Apify task 2,,Y,,N,CPP Investments,Unverified,Sector/region/priority assigned by Claude - review.,legacy,,Y,task-2
+CPP Investments,P1,Pension / Retirement,Canada,,,Older Apify task 2,,Y,,N,CPP Investments,Unverified,Sector/region/priority assigned by Claude - review.,legacy,CPPIB,Y,task-2
 PSP Investments (Public Sector Pension Investment Board),P1,Pension / Retirement,Canada,,,Older Apify task 2,,Y,,N,Public Sector Pension Investment Board,Unverified,Sector/region/priority assigned by Claude - review.,legacy,PSP Investments,Y,task-2
-Ontario Teachers' Pension Plan,P1,Pension / Retirement,Canada,,,Older Apify task 2,,Y,,N,Ontario Teachers Pension Plan,Unverified,Sector/region/priority assigned by Claude - review.,legacy,,Y,task-2
+Ontario Teachers' Pension Plan,P1,Pension / Retirement,Canada,,,Older Apify task 2,,Y,,N,Ontario Teachers Pension Plan,Unverified,Sector/region/priority assigned by Claude - review.,legacy,OTPP,Y,task-2
 British Columbia Investment Management (BCI),P1,Pension / Retirement,Canada,,,Older Apify task 2,,Y,,N,British Columbia Investment Management,Unverified,Sector/region/priority assigned by Claude - review.,legacy,BCI,Y,task-2
 CalSTRS,P1,Pension / Retirement,United States,,,Older Apify task 2,,Y,,N,CalSTRS,Unverified,Sector/region/priority assigned by Claude - review.,legacy,,Y,task-2
 Teacher Retirement System of Texas,P1,Pension / Retirement,United States,,,Older Apify task 2,,Y,,N,Texas Teacher Retirement System,Unverified,Sector/region/priority assigned by Claude - review.,legacy,,Y,task-2

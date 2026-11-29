@@ -24,4 +24,8 @@ assert S.firm_name("The Wilshire Group") == "The Wilshire Group" and S.firm_name
 assert S.firm_name("Some Unlisted Firm LLC") == "Some Unlisted Firm LLC" and S.firm_name("") == ""
 row = S._rows_html([{"title": "Analyst", "company": "Careers at KKR", "firm": "KKR", "location": "", "date_posted": "", "url": "", "description": ""}])
 assert 'data-company="KKR"' in row and "<td>KKR</td>" in row, row
+# Ask box: firms carry their other names from data/orgs.csv, including firms shown under a feed name
+al = S._firm_aliases([{"company": "CPP Investments | Investissements RPC", "firm": S.firm_name("CPP Investments | Investissements RPC")},
+                      {"company": "Careers at KKR", "firm": "KKR"}])
+assert "cppib" in al.get(S.firm_name("CPP Investments | Investissements RPC"), []), al
 print("test_dashboard OK")
