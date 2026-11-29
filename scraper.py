@@ -1140,12 +1140,13 @@ def _stats(jobs: list[dict]) -> dict:
         if j["date_posted"]:
             dates.append(j["date_posted"])
 
-    top_companies = sorted(companies.items(), key=lambda x: x[1], reverse=True)[:8]
+    top_companies = sorted(companies.items(), key=lambda x: x[1], reverse=True)[:10]
     dates_sorted  = sorted(dates)
     date_min = dates_sorted[0][:10]  if dates_sorted else "N/A"
     date_max = dates_sorted[-1][:10] if dates_sorted else "N/A"
     return {
         "total":         len(jobs),
+        "orgs":          len({j.get("firm") or j["company"] for j in jobs}),
         "top_companies": top_companies,
         "date_min":      date_min,
         "date_max":      date_max,
@@ -1398,6 +1399,18 @@ def short_location(loc: str) -> str:
     return first + (f" +{len(parts) - 1}" if len(parts) > 1 else "")
 
 
+_PIN_SVG = ('<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">'
+            '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>')
+
+
+def _date_label(d: str) -> str:
+    """'2026-11-20' -> 'Posted Nov 20, 2026' for the job cards; the raw date stays in data-sort / data-date."""
+    try:
+        return "Posted " + datetime.strptime(d, "%Y-%m-%d").strftime("%b %-d, %Y")
+    except ValueError:
+        return ""
+
+
 def _rows_html(jobs: list[dict], fram_urls: set | None = None) -> str:
     rows = []
     now = datetime.now(timezone.utc).date()
@@ -1431,13 +1444,19 @@ def _rows_html(jobs: list[dict], fram_urls: set | None = None) -> str:
             for t in (sector if sector != "Not classified" else "", senior if senior != "Not specified" else "")
             if t
         )
+        loc = short_location(j["location"])
+        loc_tag = (f'<span class="tag loc" title="{escape(j["location"])}">{_PIN_SVG}{escape(loc)}</span>' if loc else "")
+        is_pick = _norm_url(j.get("url")) in (fram_urls or ())
+        pick_tag = '<span class="tag pick">&#128273; Fram selection</span>' if is_pick else ""
+        initial = next((ch for ch in firm if ch.isalnum()), "·").upper()
         rows.append(
             f'<tr class="age-{age_class}" data-company="{escape(firm)}" data-metro="{escape(j.get("metro") or "")}" '
-            f'data-seniority="{escape(senior)}" data-sector="{escape(sector)}" data-side="{side_for(j)}" data-date="{escape(raw_date)}" data-fram="{1 if _norm_url(j.get("url")) in (fram_urls or ()) else 0}">'
-            f'<td>{title_cell}<div class="tags">{tags}</div></td>'
+            f'data-seniority="{escape(senior)}" data-sector="{escape(sector)}" data-side="{side_for(j)}" data-date="{escape(raw_date)}" data-fram="{1 if is_pick else 0}" '
+            f'data-initial="{escape(initial)}">'
+            f'<td data-sort="{escape(j["title"])}">{title_cell}</td>'
             f'<td>{escape(firm)}</td>'
-            f'<td title="{escape(j["location"])}">{escape(short_location(j["location"]))}</td>'
-            f'<td data-sort="{escape(raw_date)}">{escape(raw_date)}</td>'
+            f'<td data-sort="{escape(loc)}">{loc_tag}{pick_tag}{tags}</td>'
+            f'<td data-sort="{escape(raw_date)}">{escape(_date_label(raw_date))}</td>'
             f'</tr>'
         )
     return "\n".join(rows)
@@ -1445,8 +1464,8 @@ def _rows_html(jobs: list[dict], fram_urls: set | None = None) -> str:
 
 def _top_companies_html(top: list[tuple]) -> str:
     items = "".join(
-        f'<div class="company-chip"><span class="chip-name">{escape(c)}</span>'
-        f'<span class="chip-count">{n}</span></div>'
+        f'<button type="button" class="company-chip" data-firm="{escape(c)}" title="Show roles at {escape(c)}"><span class="chip-name">{escape(c)}</span>'
+        f'<span class="chip-count">{n}</span></button>'
         for c, n in top
     )
     return items
@@ -1465,211 +1484,275 @@ def generate_html(jobs: list[dict]) -> None:
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Institutional Allocator Jobs — FRAM Partners</title>
+<title>Alternative Investment Jobs — FRAM Partners</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Source+Serif+4:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
-  /* ── FRAM Partners × iConnections design: black & white, serif headlines ── */
+  /* ── iConnections × FRAM design: aubergine + violet, DM Sans body, Manrope headlines ── */
   :root {{
-    --navy:      #14161f;
-    --burgundy:  #000000;
-    --cream:     #f7f5f1;
-    --white:     #ffffff;
-    --border:    #e4e4e7;
-    --muted:     #6b6f80;
-    --font-display: "Source Serif 4", Georgia, serif;
-    --font-body:    "Inter", system-ui, sans-serif;
+    --ink:        #252236;
+    --ink-2:      #5b5266;
+    --muted:      #868292;
+    --purple:     #7545bf;
+    --purple-dk:  #5e349f;
+    --purple-50:  #f7f2ff;
+    --purple-100: #f0eafa;
+    --purple-200: #e6d8f4;
+    --line:       #e9e6ee;
+    --bg:         #f8f8fb;
+    --white:      #ffffff;
+    --tag-bg:     #f7f5f9;
+    --tag-fg:     #7d7189;
+    --deep:       #1c142b;
+    --deep-2:     #312040;
+    --glow:       #5c327c;
+    --new:        #2f8a57;
+    --font-display: "Manrope", "DM Sans", system-ui, sans-serif;
+    --font-body:    "DM Sans", system-ui, sans-serif;
+    /* older names still used below */
+    --navy: var(--ink); --border: var(--line); --cream: var(--tag-bg);
   }}
 
   *, *::before, *::after {{ box-sizing: border-box; margin: 0; padding: 0; }}
-  body {{ font-family: var(--font-body); background: var(--white); color: var(--navy); min-height: 100vh; }}
-  a {{ color: #000; text-decoration: none; }}
+  body {{ font-family: var(--font-body); background: var(--bg); color: var(--ink); min-height: 100vh; font-size: 14px; -webkit-font-smoothing: antialiased; }}
+  a {{ color: var(--purple); text-decoration: none; }}
   a:hover {{ text-decoration: underline; }}
+  button, input {{ font-family: inherit; }}
+  :focus-visible {{ outline: 2px solid var(--purple); outline-offset: 2px; }}
 
   /* ── Top bar ── */
-  header {{ background: #000; color: #fff; padding: .65rem 2rem; }}
-  .header-inner {{ max-width: 1400px; margin: 0 auto; display: flex; align-items: center; gap: 1.4rem; }}
-  .header-inner .logo-fram {{ height: 24px; display: block; }}
-  .header-inner .divider {{ width: 1px; height: 22px; background: #444; }}
-  .header-inner .logo-ic {{ height: 20px; display: block; }}
+  header {{ background: var(--deep); color: #fff; padding: 0 2.4rem; border-bottom: 1px solid #2c2140; }}
+  .header-inner {{ max-width: 1360px; margin: 0 auto; height: 64px; display: flex; align-items: center; gap: 1.2rem; }}
+  .header-inner .logo-fram {{ height: 22px; display: block; }}
+  .header-inner .divider {{ width: 1px; height: 20px; background: rgba(255,255,255,.22); }}
+  .header-inner .logo-ic {{ height: 19px; display: block; }}
+  .header-inner .crumb {{ margin-left: auto; font-size: .72rem; letter-spacing: .16em; text-transform: uppercase; color: rgba(255,255,255,.62); font-weight: 600;
+                          border: 1px solid rgba(255,255,255,.18); border-radius: 999px; padding: .38rem .8rem; }}
+
+  .page {{ max-width: 1360px; margin: 0 auto; padding: 1.9rem 2.4rem 3rem; }}
 
   /* ── Hero ── */
-  .hero {{ max-width: 1400px; margin: 0 auto; padding: 1.4rem 2rem 1.1rem; }}
-  .hero .eyebrow {{ font-size: .72rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }}
-  .hero h1 {{ font-family: var(--font-display); font-weight: 500; font-size: clamp(1.5rem, 3vw, 2.1rem);
-              line-height: 1.1; letter-spacing: -.02em; margin: .35rem 0 .35rem; max-width: 800px; }}
-  .hero p {{ color: var(--muted); font-size: .92rem; max-width: 760px; }}
-  .hero p strong {{ color: var(--navy); font-weight: 600; }}
+  .hero {{ position: relative; overflow: hidden; border-radius: 14px; color: #fff; padding: 2.1rem 2.2rem;
+           background: radial-gradient(ellipse at 88% 100%, var(--glow) 0, rgba(0,0,0,0) 58%), linear-gradient(110deg, var(--deep), var(--deep-2));
+           display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 2rem; align-items: center; }}
+  .hero::after {{ content: ""; position: absolute; right: -120px; top: -160px; width: 520px; height: 520px; border-radius: 50%;
+                  border: 1px solid rgba(255,255,255,.06); box-shadow: 0 0 0 60px rgba(255,255,255,.015), 0 0 0 130px rgba(255,255,255,.012); pointer-events: none; }}
+  .eyebrow {{ font-size: .68rem; font-weight: 700; letter-spacing: .17em; text-transform: uppercase; color: #b9a7d6; }}
+  .hero h1 {{ font-family: var(--font-display); font-weight: 600; font-size: clamp(1.7rem, 3.2vw, 2.35rem); line-height: 1.12; letter-spacing: -.035em; margin: .7rem 0 .65rem; }}
+  .hero p {{ color: rgba(255,255,255,.74); font-size: .9rem; line-height: 1.6; max-width: 560px; }}
+  .hero-stats {{ display: flex; gap: 2.2rem; flex-wrap: wrap; margin-top: 1.4rem; }}
+  .hero-stats div {{ display: flex; flex-direction: column; gap: .15rem; }}
+  .hero-stats b {{ font-family: var(--font-display); font-size: 1.45rem; font-weight: 700; letter-spacing: -.02em; }}
+  .hero-stats span {{ font-size: .72rem; color: rgba(255,255,255,.6); letter-spacing: .04em; }}
+  .hero-side {{ position: relative; z-index: 1; border-left: 1px solid rgba(255,255,255,.16); padding-left: 1.8rem; }}
+  .hero-side .powered {{ font-size: .64rem; letter-spacing: .16em; text-transform: uppercase; color: rgba(255,255,255,.55); font-weight: 600; }}
+  .hero-side img {{ height: 34px; display: block; margin: .6rem 0 .8rem; }}
+  .hero-side p {{ font-size: .8rem; line-height: 1.6; color: rgba(255,255,255,.72); }}
 
-  .container {{ max-width: 1400px; margin: 0 auto; padding: 0 2rem 3rem; }}
-  .pill-row {{ display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; padding: 1rem 1.5rem .2rem; background: var(--white); }}
-  .pill-row.second {{ padding-top: .5rem; padding-bottom: .9rem; }}
-  .pill-label {{ font-size: .68rem; text-transform: uppercase; letter-spacing: .14em; color: var(--muted); font-weight: 600; margin-right: .3rem; }}
-  .pill {{ padding: .45rem .95rem; border: 1px solid #cfcfd6; background: var(--white); color: var(--navy); font-family: var(--font-body);
-           font-size: .82rem; font-weight: 500; cursor: pointer; border-radius: 999px; }}
-  .pill:hover {{ border-color: #000; }}
-  .pill.active {{ background: #000; color: #fff; border-color: #000; }}
-  .pill .n {{ opacity: .6; margin-left: .3rem; font-size: .75rem; }}
-  .seg {{ display: inline-flex; }}
-  .seg .pill {{ border-radius: 0; margin-left: -1px; }}
-  .seg .pill:first-child {{ border-radius: 999px 0 0 999px; margin-left: 0; }}
-  .seg .pill:last-child {{ border-radius: 0 999px 999px 0; }}
-  .result-line {{ display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; padding: .7rem 1.5rem; font-size: .82rem; border-bottom: 1px solid var(--border); background: var(--white); }}
-  .result-line .count {{ font-weight: 600; margin-right: .4rem; }}
-  .fchip {{ display: inline-flex; align-items: center; gap: .4rem; padding: .25rem .4rem .25rem .75rem; border: 1px solid #000; border-radius: 999px; font-size: .78rem; background: var(--white); }}
-  .fchip button {{ border: 0; background: #000; color: #fff; width: 18px; height: 18px; border-radius: 50%; font-size: .7rem; line-height: 1; cursor: pointer; }}
-  .fram-strip {{ padding: 1.1rem 1.5rem 1rem; background: #faf8ff; border-bottom: 1px solid #e4dcf7; }}
-  .fram-key {{ font-size: .9em; margin-right: .1rem; }}
-  .fram-head {{ font-family: var(--font-display); font-size: 1.1rem; font-weight: 500; margin-bottom: .7rem; }}
-  .fram-sub {{ font-family: var(--font-body); font-size: .78rem; color: var(--muted); margin-left: .6rem; font-weight: 400; }}
-  .fram-cards {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: .8rem; }}
-  .fram-card {{ background: var(--white); border: 1px solid #e4dcf7; border-radius: 10px; padding: .8rem 1rem; }}
-  .fram-title {{ font-family: var(--font-display); font-size: 1.02rem; font-weight: 500; color: var(--navy); }}
-  .fram-firm {{ font-size: .8rem; color: var(--muted); margin: .15rem 0 .45rem; }}
-  .fram-blurb {{ font-size: .82rem; line-height: 1.4; }}
-  .tags {{ margin-top: .35rem; display: flex; gap: .35rem; flex-wrap: wrap; }}
-  .tag {{ font-size: .68rem; font-weight: 500; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: .1rem .55rem; background: var(--cream); }}
-
-  /* ── Stat cards ── */
-  .stats-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.25rem; margin-bottom: 2rem; }}
-  .stat-card {{ background: var(--white); border: 1px solid var(--border); border-radius: 10px;
-               padding: 1.5rem; box-shadow: 0 8px 24px rgba(20,22,31,.05); }}
-  .stat-card .label {{ font-size: .7rem; text-transform: uppercase; letter-spacing: .14em; color: var(--muted); font-weight: 600; margin-bottom: .5rem; }}
-  .stat-card .value {{ font-family: var(--font-display); font-size: 2.6rem; font-weight: 500; letter-spacing: -.02em; }}
-
-  /* ── Top organizations ── */
-  .section {{ background: var(--white); border: 1px solid var(--border); border-radius: 10px; padding: 1.5rem; margin: 2rem 0 0; }}
-  .section h2 {{ font-family: var(--font-display); font-size: 1.15rem; font-weight: 500; margin-bottom: 1rem; }}
-  .companies-wrap {{ display: flex; flex-wrap: wrap; gap: .5rem; }}
-  .company-chip {{ display: flex; align-items: center; gap: .5rem; border: 1px solid #cfcfd6; border-radius: 999px;
-                   padding: .3rem .5rem .3rem .9rem; font-size: .82rem; background: var(--white); }}
-  .chip-name {{ font-weight: 500; }}
-  .chip-count {{ background: #000; color: #fff; border-radius: 999px; padding: .1rem .55rem; font-size: .7rem; font-weight: 600; }}
-
-  /* ── Table ── */
-  .table-section {{ background: var(--white); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }}
-  .table-toolbar {{ display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;
-                    padding: 1.25rem 1.5rem; background: var(--white); }}
-  .table-toolbar h2 {{ font-family: var(--font-display); font-size: 1.15rem; font-weight: 500; }}
-  #searchBox {{ padding: .55rem 1rem; border: 1px solid #cfcfd6; border-radius: 999px; font-family: var(--font-body);
-                font-size: .82rem; outline: none; width: 300px; max-width: 100%; background: var(--white); color: var(--navy); }}
-  #searchBox:focus {{ border-color: #000; }}
-
-  .table-wrap {{ overflow-x: auto; }}
-  table {{ width: 100%; border-collapse: collapse; font-size: .85rem; }}
-  th {{ background: var(--white); color: var(--muted); font-weight: 600; font-size: .68rem; text-transform: uppercase;
-        letter-spacing: .14em; text-align: left; padding: .85rem 1rem; white-space: nowrap; cursor: pointer; user-select: none;
-        border-bottom: 1.5px solid #000; }}
-  th:hover {{ color: #000; }}
-  th .sort-icon {{ margin-left: .3rem; opacity: .5; }}
-  th.asc .sort-icon::after  {{ content: " ▲"; }}
-  th.desc .sort-icon::after {{ content: " ▼"; }}
-  td {{ padding: 1rem; border-bottom: 1px solid var(--border); vertical-align: top; }}
-  tr:last-child td {{ border-bottom: none; }}
-  tr:hover td {{ background: var(--cream); }}
-  td:first-child a, td:nth-child(2) {{ font-family: var(--font-display); font-size: 1.05rem; font-weight: 500; color: var(--navy); }}
-  .row-star {{ color: #7c3aed; margin-right: .35rem; font-size: .95rem; }}
-  #jobsTable.hide-date th[data-col="3"], #jobsTable.hide-date td:nth-child(4) {{ display: none; }}
-  #dateToggle {{ padding: .5rem 1rem; border: 1px solid #cfcfd6; background: var(--white); color: var(--navy);
-                 font-family: var(--font-body); font-size: .82rem; font-weight: 500; cursor: pointer; border-radius: 999px; }}
-  #dateToggle.active {{ background: #000; color: #fff; border-color: #000; }}
-  td:first-child a:hover {{ text-decoration: underline; }}
-  .desc-cell {{ color: var(--muted); font-size: .78rem; max-width: 320px; }}
-
-  /* ── Recency: black and white only ── */
-  tr.age-fresh td:nth-child(4) {{ color: #000; font-weight: 700; }}
-  tr.age-recent td:nth-child(4) {{ color: var(--navy); }}
-  tr.age-old td:nth-child(4) {{ color: var(--muted); }}
-  tr.age-fresh  {{ border-left: 3px solid #000; }}
-  tr.age-recent {{ border-left: 3px solid #9a9aa6; }}
-  tr.age-old    {{ border-left: 3px solid var(--border); }}
-
-  footer {{ text-align: center; color: var(--muted); font-size: .75rem; margin-top: 3rem; padding-top: 1.5rem;
-            border-top: 1px solid var(--border); letter-spacing: .03em; }}
-
-  @media (max-width: 640px) {{
-    header {{ padding: 1rem; }}
-    .hero {{ padding: 2.2rem 1rem 1.4rem; }}
-    .container {{ padding: 0 1rem 2rem; }}
-    #searchBox {{ width: 100%; }}
-  }}
-
-  #noResults {{ display: none; text-align: center; padding: 2rem; color: var(--muted); }}
+  /* ── Board + sidebar ── */
+  .layout {{ display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 1.75rem; margin-top: 1.75rem; align-items: start; }}
+  .board {{ min-width: 0; }}
+  .side {{ display: flex; flex-direction: column; gap: 1rem; position: sticky; top: 1rem; }}
+  .side-card {{ background: var(--white); border: 1px solid var(--line); border-radius: 10px; padding: 1.3rem 1.35rem; }}
+  .side-card h3 {{ font-family: var(--font-display); font-size: .98rem; font-weight: 700; letter-spacing: -.01em; margin-bottom: .2rem; }}
+  .side-card .sub {{ font-size: .76rem; color: var(--muted); margin-bottom: .9rem; line-height: 1.5; }}
 
   /* ── Jobs / Organization Directory tabs ── */
-  .view-tabs {{ display: flex; gap: 0; padding: 0 1.5rem; border-bottom: 1px solid var(--border); background: var(--white); }}
-  .view-tab {{ padding: 1rem .2rem .85rem; margin-right: 1.6rem; border: 0; border-bottom: 2px solid transparent; background: none;
-               font-family: var(--font-body); font-size: .92rem; font-weight: 600; color: var(--muted); cursor: pointer; }}
-  .view-tab:hover {{ color: var(--navy); }}
-  .view-tab.active {{ color: var(--navy); border-bottom-color: #000; }}
-  body.dir-view .table-wrap, body.dir-view #pager, body.dir-view #framWrap, body.dir-view #dateToggle {{ display: none !important; }}
+  .view-tabs {{ display: flex; gap: 1.8rem; border-bottom: 1px solid var(--line); margin-bottom: 1.1rem; }}
+  .view-tab {{ display: inline-flex; align-items: center; gap: .5rem; padding: 0 0 .85rem; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
+               background: none; font-size: .86rem; font-weight: 600; color: var(--muted); cursor: pointer; }}
+  .view-tab:hover {{ color: var(--ink); }}
+  .view-tab.active {{ color: var(--purple); border-bottom-color: var(--purple); font-weight: 700; }}
+  .view-tab .badge {{ font-size: .68rem; font-weight: 600; background: var(--tag-bg); color: var(--tag-fg); border-radius: 5px; padding: .12rem .42rem; }}
+  .view-tab.active .badge {{ background: var(--purple-100); color: var(--purple); }}
+  body.dir-view .table-wrap, body.dir-view #pager, body.dir-view #dateToggle {{ display: none !important; }}
 
-  /* ── Organization directory ── */
-  #directory {{ padding: .4rem 1.5rem 1.6rem; }}
-  .dir-sector {{ padding-top: 1.3rem; }}
-  .dir-sector h3 {{ font-size: .68rem; text-transform: uppercase; letter-spacing: .14em; color: var(--muted); font-weight: 600;
-                    padding-bottom: .55rem; margin-bottom: .45rem; border-bottom: 1px solid var(--border); }}
-  .dir-sector h3 .n {{ margin-left: .35rem; opacity: .8; }}
-  .dir-list {{ list-style: none; columns: 3 240px; column-gap: 2rem; }}
-  .dir-list li {{ break-inside: avoid; }}
-  .dir-org {{ display: flex; width: 100%; justify-content: space-between; gap: .6rem; align-items: baseline; padding: .4rem .3rem; border: 0;
-              background: none; text-align: left; cursor: pointer; font-family: var(--font-display); font-size: 1rem; color: var(--navy); border-radius: 6px; }}
-  .dir-org:hover {{ background: var(--cream); }}
-  .dir-org:hover .dir-name {{ text-decoration: underline; }}
-  .dir-org .dir-n {{ font-family: var(--font-body); font-size: .75rem; color: var(--muted); white-space: nowrap; }}
-  .dir-empty {{ text-align: center; padding: 2rem; color: var(--muted); }}
+  /* ── Filter panel ── */
+  .panel {{ background: var(--white); border: 1px solid var(--line); border-radius: 10px; }}
+  .pill-row {{ display: flex; gap: .45rem; flex-wrap: wrap; align-items: center; padding: 1rem 1.2rem .15rem; }}
+  .pill-row.second {{ padding-top: .6rem; padding-bottom: 1rem; }}
+  .pill-label {{ font-size: .64rem; text-transform: uppercase; letter-spacing: .16em; color: var(--muted); font-weight: 700; width: 4.2rem; flex-shrink: 0; }}
+  .pill {{ padding: .42rem .85rem; border: 1px solid var(--line); background: var(--white); color: var(--ink-2); font-size: .78rem; font-weight: 500;
+           cursor: pointer; border-radius: 7px; transition: border-color .12s, background .12s; }}
+  .pill:hover {{ border-color: #cdbfe3; color: var(--ink); }}
+  .pill.active {{ background: var(--purple-100); color: var(--purple); border-color: #d6c4f0; font-weight: 700; }}
+  .pill .n {{ opacity: .65; margin-left: .25rem; font-size: .7rem; font-weight: 500; }}
+  .seg {{ display: inline-flex; background: var(--purple-50); border: 1px solid #ece3f6; border-radius: 8px; padding: 3px; gap: 2px; }}
+  .seg .pill {{ border-color: transparent; background: none; padding: .36rem .8rem; border-radius: 5px; }}
+  .seg .pill.active {{ background: var(--white); border-color: #e2d6f2; box-shadow: 0 1px 2px rgba(37,34,54,.06); }}
+  #framBtn {{ margin-left: .3rem; }}
+  .fram-key {{ font-size: .9em; margin-right: .15rem; }}
 
-  /* ── Pagination (PAGE_SIZE roles per page) ── */
-  #pager {{ display: flex; gap: .35rem; flex-wrap: wrap; justify-content: center; align-items: center; padding: 1.1rem 1rem; border-top: 1px solid var(--border); }}
+  .table-toolbar {{ display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .8rem;
+                    padding: .95rem 1.2rem; border-top: 1px solid var(--line); }}
+  .table-toolbar h2 {{ font-family: var(--font-display); font-size: 1.02rem; font-weight: 700; letter-spacing: -.015em; }}
+  .search {{ position: relative; flex: 1 1 280px; max-width: 420px; }}
+  .search svg {{ position: absolute; left: .8rem; top: 50%; transform: translateY(-50%); color: var(--muted); }}
+  #searchBox {{ width: 100%; padding: .62rem .9rem .62rem 2.2rem; border: 1px solid var(--line); border-radius: 7px; font-size: .82rem;
+                outline: none; background: var(--white); color: var(--ink); }}
+  #searchBox:focus {{ border-color: var(--purple); box-shadow: 0 0 0 3px var(--purple-100); }}
+
+  .filter-bar {{ display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; padding: .85rem 1.2rem; border-top: 1px solid var(--line);
+                 background: #fcfbfd; border-radius: 0 0 10px 10px; }}
+  .ms {{ position: relative; }}
+  .ms-btn {{ padding: .5rem .85rem; border: 1px solid var(--line); background: var(--white); color: var(--ink-2); font-size: .78rem; font-weight: 500;
+             cursor: pointer; border-radius: 7px; }}
+  .ms-btn:hover {{ border-color: #cdbfe3; color: var(--ink); }}
+  .ms-btn.active {{ background: var(--purple-100); color: var(--purple); border-color: #d6c4f0; font-weight: 700; }}
+  .new-star {{ color: var(--new); }}   /* green star (PR #52) */
+  #newJobsBtn {{ border-color: #d6c4f0; color: var(--purple); font-weight: 700; }}
+  #newJobsBtn.active {{ background: var(--purple); border-color: var(--purple); color: #fff; }}
+  .ms-btn.active .new-star {{ color: #86efac; }}
+  .ms-panel {{ display: none; position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; min-width: 240px; max-width: 320px; background: var(--white);
+               border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 14px 34px rgba(37,34,54,.14); overflow: hidden; }}
+  .ms.open .ms-panel {{ display: block; }}
+  .ms-search {{ width: 100%; padding: .65rem .85rem; border: 0; border-bottom: 1px solid var(--line); font-size: .8rem; outline: none; }}
+  .ms-list {{ max-height: 260px; overflow-y: auto; padding: .3rem 0; }}
+  .ms-opt {{ display: flex; gap: .55rem; align-items: center; padding: .4rem .9rem; font-size: .8rem; cursor: pointer; color: var(--ink-2); }}
+  .ms-opt:hover {{ background: var(--purple-50); }}
+  .ms-opt input {{ accent-color: var(--purple); }}
+  .ms-foot {{ padding: .55rem .9rem; border-top: 1px solid var(--line); font-size: .74rem; }}
+  .ms-foot a {{ color: var(--purple); cursor: pointer; font-weight: 600; }}
+  #dateToggle {{ padding: .5rem .85rem; border: 1px solid var(--line); background: var(--white); color: var(--ink-2); font-size: .78rem; font-weight: 500;
+                 cursor: pointer; border-radius: 7px; margin-left: auto; }}
+  #dateToggle.active {{ background: var(--purple-100); color: var(--purple); border-color: #d6c4f0; font-weight: 700; }}
+
+  .result-line {{ display: flex; gap: .45rem; flex-wrap: wrap; align-items: center; padding: 1.05rem .1rem .7rem; font-size: .76rem; color: var(--muted); }}
+  .result-line .count {{ font-weight: 600; color: var(--ink-2); margin-right: .35rem; }}
+  .fchip {{ display: inline-flex; align-items: center; gap: .4rem; padding: .22rem .3rem .22rem .65rem; border: 1px solid #d6c4f0; border-radius: 6px;
+            font-size: .74rem; background: var(--purple-50); color: var(--purple); font-weight: 600; }}
+  .fchip button {{ border: 0; background: none; color: var(--purple); width: 16px; height: 16px; border-radius: 4px; font-size: .68rem; line-height: 1; cursor: pointer; }}
+  .fchip button:hover {{ background: var(--purple-100); }}
+  #clearAll {{ font-size: .74rem; color: var(--purple); cursor: pointer; background: none; border: 0; font-weight: 600; margin-left: .2rem; }}
+  #clearAll:hover {{ text-decoration: underline; }}
+
+  /* ── Job cards (the table keeps its rows/cells, so sorting and filtering work unchanged) ── */
+  .table-wrap {{ position: relative; }}
+  #jobsTable, #jobsTable thead, #jobsTable tbody {{ display: block; width: 100%; }}
+  #jobsTable thead {{ position: absolute; top: -2.2rem; right: 0; width: auto; }}
+  #jobsTable thead tr {{ display: flex; align-items: center; gap: .15rem; font-size: .72rem; color: var(--muted); }}
+  #jobsTable thead tr::before {{ content: "Sort"; margin-right: .3rem; }}
+  th {{ font-weight: 500; font-size: .72rem; padding: .2rem .45rem; border-radius: 5px; cursor: pointer; user-select: none; white-space: nowrap; color: var(--ink-2); }}
+  th:hover {{ background: var(--purple-50); color: var(--purple); }}
+  th.asc, th.desc {{ color: var(--purple); font-weight: 700; background: var(--purple-50); }}
+  th .sort-icon {{ font-size: .6rem; }}
+  th.asc .sort-icon::after  {{ content: "↑"; }}
+  th.desc .sort-icon::after {{ content: "↓"; }}
+  #jobsTable.hide-date th[data-col="3"] {{ display: none; }}
+
+  #jobsTable #tableBody {{ display: flex; flex-direction: column; gap: .7rem; }}
+  #tableBody tr {{ display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; grid-template-areas: "logo title date" "logo firm date" "logo tags tags";
+                   column-gap: 1rem; row-gap: .1rem; align-items: start; background: var(--white); border: 1px solid var(--line); border-radius: 10px;
+                   padding: 1.15rem 1.3rem 1.1rem; transition: border-color .12s, box-shadow .12s; }}
+  #tableBody tr:hover {{ border-color: #d9cbee; box-shadow: 0 6px 20px rgba(37,34,54,.06); }}
+  #tableBody tr[data-initial]::before {{ content: attr(data-initial); grid-area: logo; width: 46px; height: 46px; border-radius: 9px; display: flex; align-items: center;
+                   justify-content: center; background: var(--purple-50); border: 1px solid #ece3f6; color: var(--purple); font-family: var(--font-display); font-weight: 700; font-size: 1.05rem; }}
+  #tableBody td {{ display: block; padding: 0; border: 0; min-width: 0; }}
+  #tableBody td:nth-child(1) {{ grid-area: title; font-family: var(--font-display); font-weight: 700; font-size: .98rem; letter-spacing: -.015em; line-height: 1.35; }}
+  #tableBody td:nth-child(1) a {{ color: var(--ink); }}
+  #tableBody tr:hover td:nth-child(1) a {{ color: var(--purple); }}
+  #tableBody td:nth-child(2) {{ grid-area: firm; font-size: .82rem; color: var(--ink-2); }}
+  #tableBody td:nth-child(3) {{ grid-area: tags; display: flex; gap: .4rem; flex-wrap: wrap; margin-top: .75rem; }}
+  #tableBody td:nth-child(4) {{ grid-area: date; font-size: .74rem; color: var(--muted); white-space: nowrap; padding-top: .2rem; }}
+  #tableBody td[colspan] {{ grid-column: 1 / -1; }}
+  #jobsTable.hide-date td:nth-child(4) {{ display: none; }}
+  .row-star {{ color: var(--purple); margin-right: .35rem; font-size: .85rem; }}
+  .tag {{ display: inline-flex; align-items: center; gap: .25rem; font-size: .7rem; font-weight: 500; color: var(--tag-fg); background: var(--tag-bg);
+          border-radius: 5px; padding: .28rem .55rem; white-space: nowrap; }}
+  .tag.loc svg {{ color: #a99bbb; }}
+  .tag.pick {{ background: var(--purple-50); color: var(--purple); font-weight: 600; }}
+  tr.age-fresh td:nth-child(4) {{ color: var(--new); font-weight: 700; }}
+
+  #noResults {{ display: none; text-align: center; padding: 2.5rem 1rem; color: var(--muted); background: var(--white); border: 1px dashed var(--line); border-radius: 10px; }}
+
+  /* ── Pagination ── */
+  #pager {{ display: flex; gap: .35rem; flex-wrap: wrap; justify-content: center; align-items: center; padding: 1.4rem 0 .4rem; }}
   #pager:empty {{ display: none; }}
-  #pager button {{ min-width: 2.2rem; padding: .4rem .7rem; border: 1px solid #cfcfd6; background: var(--white); color: var(--navy);
-                   font-family: var(--font-body); font-size: .82rem; font-weight: 500; cursor: pointer; border-radius: 999px; }}
-  #pager button:hover:not(:disabled) {{ border-color: #000; }}
-  #pager button.active {{ background: #000; color: #fff; border-color: #000; }}
-  #pager button:disabled {{ opacity: .4; cursor: default; }}
+  #pager button {{ min-width: 2.2rem; padding: .45rem .7rem; border: 1px solid var(--line); background: var(--white); color: var(--ink-2); font-size: .78rem;
+                   font-weight: 500; cursor: pointer; border-radius: 7px; }}
+  #pager button:hover:not(:disabled) {{ border-color: #cdbfe3; color: var(--purple); }}
+  #pager button.active {{ background: var(--purple); color: #fff; border-color: var(--purple); font-weight: 700; }}
+  #pager button:disabled {{ opacity: .45; cursor: default; }}
   #pager .gap {{ color: var(--muted); padding: 0 .2rem; }}
 
-  .source-tag {{ display: inline-block; padding: .15rem .6rem; font-size: .7rem; font-weight: 500; border: 1px solid var(--border);
-                 border-radius: 999px; color: var(--muted); white-space: nowrap; }}
-  .source-tag.manual {{ background: #000; border-color: #000; color: #fff; }}
+  /* ── Organization directory ── */
+  #directory {{ background: var(--white); border: 1px solid var(--line); border-radius: 10px; padding: .3rem 1.4rem 1.4rem; }}
+  .dir-sector {{ padding-top: 1.3rem; }}
+  .dir-sector h3 {{ font-size: .66rem; text-transform: uppercase; letter-spacing: .16em; color: var(--muted); font-weight: 700;
+                    padding-bottom: .55rem; margin-bottom: .4rem; border-bottom: 1px solid var(--line); }}
+  .dir-sector h3 .n {{ margin-left: .35rem; color: var(--purple); }}
+  .dir-list {{ list-style: none; columns: 3 220px; column-gap: 1.6rem; }}
+  .dir-list li {{ break-inside: avoid; }}
+  .dir-org {{ display: flex; width: 100%; justify-content: space-between; gap: .6rem; align-items: baseline; padding: .42rem .5rem; border: 0; background: none;
+              text-align: left; cursor: pointer; font-size: .86rem; font-weight: 500; color: var(--ink); border-radius: 6px; }}
+  .dir-org:hover {{ background: var(--purple-50); color: var(--purple); }}
+  .dir-org .dir-n {{ font-size: .7rem; color: var(--muted); white-space: nowrap; font-weight: 400; }}
+  .dir-empty {{ text-align: center; padding: 2rem; color: var(--muted); }}
 
-  /* ── Region dropdown inside Location th ── */
-  .loc-th {{ position: relative; }}
-  .loc-th select {{ margin-left: .4rem; padding: .15rem .3rem; border: 1px solid #cfcfd6; border-radius: 4px;
-                    font-size: .7rem; font-weight: 500; font-family: var(--font-body); color: var(--navy); background: #fff; cursor: pointer; }}
+  /* ── Fram Selections (sidebar) ── */
+  .fram-strip {{ background: linear-gradient(140deg, var(--purple-50), var(--white)); border: 1px solid var(--purple-200); border-radius: 10px; padding: 1.3rem 1.35rem; }}
+  .fram-head {{ font-family: var(--font-display); font-size: .98rem; font-weight: 700; letter-spacing: -.01em; }}
+  .fram-sub {{ display: block; font-family: var(--font-body); font-size: .76rem; color: var(--muted); font-weight: 400; margin: .25rem 0 .9rem; letter-spacing: 0; }}
+  .fram-cards {{ display: flex; flex-direction: column; gap: .6rem; }}
+  .fram-card {{ background: var(--white); border: 1px solid #ece3f6; border-radius: 8px; padding: .8rem .9rem; }}
+  .fram-title {{ font-family: var(--font-display); font-size: .86rem; font-weight: 700; color: var(--ink); line-height: 1.35; letter-spacing: -.01em; }}
+  .fram-title .fram-key {{ display: none; }}
+  .fram-title:hover {{ color: var(--purple); }}
+  .fram-firm {{ font-size: .74rem; color: var(--purple); margin: .2rem 0 .4rem; font-weight: 600; }}
+  .fram-blurb {{ font-size: .76rem; line-height: 1.5; color: var(--ink-2); }}
 
-  /* ── Filters ── */
-  .filter-bar {{ display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; padding: 1rem 1.5rem;
-                 border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); background: var(--cream); }}
-  .ms {{ position: relative; }}
-  .ms-btn {{ padding: .5rem 1rem; border: 1px solid #cfcfd6; background: var(--white); color: var(--navy);
-             font-family: var(--font-body); font-size: .82rem; font-weight: 500; cursor: pointer; border-radius: 999px; }}
-  .new-star {{ color: #16a34a; }}
-  #newJobsBtn {{ border: 1.5px solid #7c3aed; font-weight: 700; }}
-  #newJobsBtn.active {{ background: #7c3aed; border-color: #7c3aed; color: #fff; }}
-  .ms-btn.active .new-star {{ color: #86efac; }}
-  .ms-btn.active {{ background: #000; color: #fff; border-color: #000; }}
-  .ms-panel {{ display: none; position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; min-width: 240px; max-width: 320px;
-               background: var(--white); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 12px 32px rgba(20,22,31,.14); overflow: hidden; }}
-  .ms.open .ms-panel {{ display: block; }}
-  .ms-search {{ width: 100%; padding: .6rem .8rem; border: 0; border-bottom: 1px solid var(--border); font-size: .82rem; outline: none; font-family: var(--font-body); }}
-  .ms-list {{ max-height: 260px; overflow-y: auto; padding: .3rem 0; }}
-  .ms-opt {{ display: flex; gap: .5rem; align-items: center; padding: .35rem .9rem; font-size: .82rem; cursor: pointer; }}
-  .ms-opt:hover {{ background: var(--cream); }}
-  .ms-foot {{ padding: .5rem .9rem; border-top: 1px solid var(--border); font-size: .75rem; }}
-  .ms-foot a {{ color: #000; cursor: pointer; text-decoration: underline; }}
-  #clearAll {{ font-size: .78rem; color: #000; cursor: pointer; text-decoration: underline; background: none; border: 0; }}
+  /* ── Top hiring organizations (sidebar) ── */
+  .companies-wrap {{ display: flex; flex-direction: column; }}
+  .company-chip {{ display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .5rem .4rem; border: 0; border-top: 1px solid var(--line);
+                   background: none; text-align: left; cursor: pointer; font-size: .8rem; color: var(--ink); width: 100%; }}
+  .company-chip:first-child {{ border-top: 0; }}
+  .company-chip:hover {{ color: var(--purple); background: var(--purple-50); }}
+  .chip-name {{ font-weight: 500; }}
+  .chip-count {{ background: var(--tag-bg); color: var(--tag-fg); border-radius: 5px; padding: .1rem .45rem; font-size: .7rem; font-weight: 600; }}
+
+  footer {{ display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; color: var(--muted); font-size: .72rem; margin-top: 3rem;
+            padding-top: 1.3rem; border-top: 1px solid var(--line); }}
+  footer .legend {{ display: inline-flex; align-items: center; gap: .35rem; }}
+
+  @media (max-width: 1080px) {{
+    .layout {{ grid-template-columns: minmax(0, 1fr); }}
+    .side {{ display: contents; }}
+    .side .fram-strip {{ order: -1; }}
+    .layout > .board {{ order: 0; }}
+    .side .side-card {{ order: 1; }}
+    .hero {{ grid-template-columns: minmax(0, 1fr); }}
+    .hero-side {{ border-left: 0; border-top: 1px solid rgba(255,255,255,.16); padding: 1.2rem 0 0; }}
+    .fram-cards {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }}
+  }}
+  @media (max-width: 640px) {{
+    header {{ padding: 0 1rem; }}
+    .header-inner .crumb {{ display: none; }}
+    .page {{ padding: 1rem 1rem 2rem; }}
+    .hero {{ padding: 1.5rem 1.3rem; }}
+    .hero-stats {{ gap: 1.3rem; }}
+    .hero-stats b {{ font-size: 1.2rem; }}
+    .hero-side p {{ display: none; }}
+    .hero-side img {{ margin-bottom: 0; height: 28px; }}
+    .pill-label {{ width: 100%; }}
+    .search {{ max-width: none; }}
+    #dateToggle {{ margin-left: 0; }}
+    #jobsTable thead {{ position: static; margin-bottom: .6rem; }}
+    #tableBody tr {{ grid-template-columns: 38px minmax(0, 1fr); grid-template-areas: "logo title" "logo firm" "tags tags" "date date"; padding: 1rem; column-gap: .8rem; }}
+    #tableBody tr[data-initial]::before {{ width: 38px; height: 38px; font-size: .92rem; }}
+    #tableBody td:nth-child(4) {{ padding-top: .6rem; }}
+  }}
 </style>
 </head>
 <body>
 
 <!-- ── Welcome gate: one click, no details collected ── -->
-<div id="gate" style="position:fixed;inset:0;background:var(--navy);display:flex;align-items:center;justify-content:center;z-index:999;">
-  <div style="background:#fff;padding:2.5rem 2rem;width:360px;max-width:calc(100vw - 2rem);text-align:center;">
-    <img src="https://framcompany.com/assets/fram-logo-BYQ0yDsY.png" alt="FRAM Partners" style="height:30px;margin-bottom:1.5rem;display:block;margin-left:auto;margin-right:auto;" />
-    <h2 style="font-family:var(--font-display);font-size:1.3rem;font-weight:400;color:var(--navy);margin-bottom:1.5rem;">Allocator Job Board</h2>
-    <button id="gate-btn" style="width:100%;padding:.65rem;background:var(--navy);color:#fff;border:none;font-family:var(--font-body);font-size:.85rem;font-weight:500;cursor:pointer;letter-spacing:.04em;">View Jobs</button>
+<div id="gate" style="position:fixed;inset:0;background:radial-gradient(ellipse at 80% 100%, #5c327c 0, rgba(0,0,0,0) 60%), linear-gradient(110deg, #1c142b, #312040);display:flex;align-items:center;justify-content:center;z-index:999;padding:1rem;">
+  <div style="background:#fff;padding:2.4rem 2rem 2rem;width:380px;max-width:100%;text-align:center;border-radius:14px;box-shadow:0 30px 80px rgba(0,0,0,.35);">
+    <img src="https://framcompany.com/assets/fram-logo-BYQ0yDsY.png" alt="FRAM Partners" style="height:30px;margin:0 auto 1.4rem;display:block;" />
+    <div class="eyebrow" style="color:var(--muted);">iConnections &times; Fram</div>
+    <h2 style="font-family:var(--font-display);font-size:1.45rem;font-weight:700;letter-spacing:-.03em;color:var(--ink);margin:.5rem 0 1.6rem;">Alternative Investment Job Board</h2>
+    <button id="gate-btn" style="width:100%;padding:.8rem;background:var(--purple);color:#fff;border:none;border-radius:8px;font-size:.88rem;font-weight:600;cursor:pointer;">View jobs &rarr;</button>
   </div>
 </div>
 
@@ -1685,84 +1768,103 @@ document.getElementById("gate-btn").addEventListener("click", openBoard);
 
 <header>
   <div class="header-inner">
-    <img class="logo-fram" src="https://raw.githubusercontent.com/kamitchell588/allocator-jobs/main/Fram_F_Logo_WhitePNG%20(1).png" alt="FRAM Partners" />
-    <span class="divider"></span>
     <img class="logo-ic" src="assets/iconnections_logo_white.png" alt="iConnections" />
+    <span class="divider"></span>
+    <img class="logo-fram" src="https://raw.githubusercontent.com/kamitchell588/allocator-jobs/main/Fram_F_Logo_WhitePNG%20(1).png" alt="FRAM Partners" />
+    <span class="crumb">Alternative Investment Talent</span>
   </div>
 </header>
 
-<div class="hero">
-  <h1>Institutional Allocator Jobs</h1>
-  <p>Endowments, pensions, family offices, sovereign wealth &amp; private markets — US &amp; Canada &nbsp;&middot;&nbsp; <strong>{stats["total"]} open roles</strong></p>
-</div>
+<main class="page">
 
-<div class="container">
-
-  <!-- Jobs table / Organization directory (same filters drive both views) -->
-  <div class="table-section">
-    <div class="view-tabs" role="tablist">
-      <button type="button" class="view-tab active" id="tabJobs" data-view="jobs" role="tab" aria-selected="true">Jobs</button>
-      <button type="button" class="view-tab" id="tabDir" data-view="dir" role="tab" aria-selected="false">Organization Directory</button>
+  <section class="hero">
+    <div style="position:relative;z-index:1;">
+      <div class="eyebrow">iConnections &times; Fram &middot; Alternative Investment Talent</div>
+      <h1>Alternative Investment Jobs</h1>
+      <p>Investment roles across private markets, hedge funds, endowments, pensions, family offices and sovereign wealth funds in the US &amp; Canada.</p>
+      <div class="hero-stats">
+        <div><b>{stats["total"]}</b><span>open roles</span></div>
+        <div><b>{stats["orgs"]}</b><span>organizations</span></div>
+        <div><b id="heroNew">&ndash;</b><span>posted in the past 7 days</span></div>
+      </div>
     </div>
-    <div id="framWrap">{fram_html}</div>
-    <div class="pill-row" id="sectorPills"></div>
-    <div class="pill-row second" id="sidePills"></div>
-    <div class="table-toolbar">
-      <div style="display:flex;align-items:center;gap:.9rem;flex-wrap:wrap;">
-        <h2 id="viewTitle">All Roles</h2>
-        <div class="ms" id="newJobs">
-          <button type="button" class="ms-btn" id="newJobsBtn"><span class="new-star">&#9733;</span> New jobs &#9662;</button>
-          <div class="ms-panel" style="min-width:190px;">
-            <label class="ms-opt"><input type="radio" name="newJobsRange" value="7"> Past 7 days <span id="newCount7"></span></label>
-            <label class="ms-opt"><input type="radio" name="newJobsRange" value="30"> Past 30 days <span id="newCount30"></span></label>
-            <div class="ms-foot"><a id="newJobsClear">Clear</a></div>
+    <div class="hero-side">
+      <div class="powered">Powered by</div>
+      <img src="https://raw.githubusercontent.com/kamitchell588/allocator-jobs/main/Fram_F_Logo_WhitePNG%20(1).png" alt="FRAM Partners" />
+      <p>Roles gathered daily from firm career sites and filtered by Fram for allocator and investment positions. Updated {updated}.</p>
+    </div>
+  </section>
+
+  <div class="layout">
+
+    <!-- Jobs list / Organization directory (same filters drive both views) -->
+    <section class="board table-section">
+      <div class="view-tabs" role="tablist">
+        <button type="button" class="view-tab active" id="tabJobs" data-view="jobs" role="tab" aria-selected="true">Jobs <span class="badge" id="tabJobsN"></span></button>
+        <button type="button" class="view-tab" id="tabDir" data-view="dir" role="tab" aria-selected="false">Organization Directory <span class="badge" id="tabDirN"></span></button>
+      </div>
+      <div class="panel">
+        <div class="pill-row" id="sectorPills"></div>
+        <div class="pill-row second" id="sidePills"></div>
+        <div class="table-toolbar">
+          <div style="display:flex;align-items:center;gap:.9rem;flex-wrap:wrap;">
+            <h2 id="viewTitle">All Roles</h2>
+            <div class="ms" id="newJobs">
+              <button type="button" class="ms-btn" id="newJobsBtn"><span class="new-star">&#9733;</span> New jobs &#9662;</button>
+              <div class="ms-panel" style="min-width:190px;">
+                <label class="ms-opt"><input type="radio" name="newJobsRange" value="7"> Past 7 days <span id="newCount7"></span></label>
+                <label class="ms-opt"><input type="radio" name="newJobsRange" value="30"> Past 30 days <span id="newCount30"></span></label>
+                <div class="ms-foot"><a id="newJobsClear">Clear</a></div>
+              </div>
+            </div>
           </div>
+          <label class="search">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input id="searchBox" type="search" placeholder="Search by role, firm or location" aria-label="Search roles" />
+          </label>
+        </div>
+        <div class="filter-bar" id="filterBar"></div>
+      </div>
+      <div class="result-line" id="resultLine"></div>
+      <div id="directory" hidden></div>
+      <div class="table-wrap">
+        <table id="jobsTable" class="hide-date">
+          <thead>
+            <tr>
+              <th data-col="0">Title <span class="sort-icon"></span></th>
+              <th data-col="1">Company <span class="sort-icon"></span></th>
+              <th data-col="2">Location <span class="sort-icon"></span></th>
+              <th data-col="3">Date posted <span class="sort-icon"></span></th>
+            </tr>
+          </thead>
+          <tbody id="tableBody">
+            {rows if rows else '<tr><td colspan="4" style="text-align:center;padding:2rem;color:#94a3b8;">No allocator roles found in dataset.</td></tr>'}
+          </tbody>
+        </table>
+        <div id="noResults">No roles match these filters.</div>
+      </div>
+      <nav id="pager" aria-label="Job pages"></nav>
+    </section>
+
+    <aside class="side">
+      {fram_html}
+      <div class="side-card">
+        <h3>Top hiring organizations</h3>
+        <div class="sub">Click a firm to see its open roles.</div>
+        <div class="companies-wrap">
+          {chips if chips else '<span style="color:var(--muted);font-size:.8rem;">No data</span>'}
         </div>
       </div>
-      <div style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;">
-        <input id="searchBox" type="search" placeholder="Search title, company, location …" />
-      </div>
-    </div>
-    <div class="filter-bar" id="filterBar"></div>
-    <div class="result-line" id="resultLine"></div>
-    <div id="directory" hidden></div>
-    <div class="table-wrap">
-      <table id="jobsTable" class="hide-date">
-        <thead>
-          <tr>
-            <th data-col="0">Title <span class="sort-icon"></span></th>
-            <th data-col="1">Company <span class="sort-icon"></span></th>
-            <th data-col="2">Location <span class="sort-icon"></span></th>
-            <th data-col="3">Date Posted <span class="sort-icon"></span></th>
-          </tr>
-        </thead>
-        <tbody id="tableBody">
-          {rows if rows else '<tr><td colspan="4" style="text-align:center;padding:2rem;color:#94a3b8;">No allocator roles found in dataset.</td></tr>'}
-        </tbody>
-      </table>
-      <div id="noResults">No results match your search.</div>
-    </div>
-    <nav id="pager" aria-label="Job pages"></nav>
-  </div>
+    </aside>
 
-  <!-- Top companies -->
-  <div class="section">
-    <h2>Top Hiring Organizations</h2>
-    <div class="companies-wrap">
-      {chips if chips else '<span style="color:#94a3b8;font-size:.875rem;">No data</span>'}
-    </div>
   </div>
 
   <footer>
-    <p style="margin-top:1.5rem;">Generated by allocator-jobs scraper &bull; {updated}</p>
-    <p style="margin-top:.4rem;">
-      <span style="color:#000;">&#9632;</span> Posted &le; 7 days &nbsp;
-      <span style="color:#9a9aa6;">&#9632;</span> Posted 8–30 days &nbsp;
-      <span style="color:#e3e5e8;">&#9632;</span> Older
-    </p>
+    <span>iConnections &times; Fram &middot; Alternative investment job board &middot; Updated {updated}</span>
+    <span class="legend"><span class="row-star">&#9733;</span> Posted in the past 30 days</span>
   </footer>
 
-</div>
+</main>
 
 <script>
 // ── Search, pills, multi-select filters, chips ──
@@ -1923,6 +2025,7 @@ function buildNewJobs() {{
   const wrap = document.getElementById("newJobs"), btn = document.getElementById("newJobsBtn");
   const rows = Array.from(tableBody.rows);
   [7, 30].forEach(n => {{ document.getElementById("newCount" + n).textContent = "(" + rows.filter(r => inRange(r, n)).length + ")"; }});
+  const hn = document.getElementById("heroNew"); if (hn) hn.textContent = rows.filter(r => inRange(r, 7)).length;
   window.setNewRange = n => {{
     newRange = n;
     wrap.querySelectorAll("input").forEach(i => i.checked = (+i.value === n));
@@ -2025,6 +2128,8 @@ function filterTable() {{
   }});
   FILTERS.forEach(f => f._update && f._update());
   updatePills(rows);
+  document.getElementById("tabJobsN").textContent = visible;
+  document.getElementById("tabDirN").textContent = new Set(rows.filter(r => r._match).map(r => r.dataset.company)).size;
   page = 1;
   if (view === "dir") renderDirectory(rows);
   renderPage(false);
@@ -2098,6 +2203,8 @@ function setView(v) {{
   filterTable();
 }}
 document.querySelectorAll(".view-tab").forEach(t => t.addEventListener("click", () => setView(t.dataset.view)));
+// Sidebar "Top hiring organizations": same as clicking the name in the directory
+document.querySelectorAll(".company-chip[data-firm]").forEach(b => b.addEventListener("click", () => showOrg(b.dataset.firm)));
 
 searchBox.addEventListener("input", filterTable);
 buildPills();
