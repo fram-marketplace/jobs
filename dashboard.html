@@ -46,6 +46,9 @@
   .header-inner .logo-fram { height: 22px; display: block; }
   .header-inner .divider { width: 1px; height: 20px; background: rgba(255,255,255,.22); }
   .header-inner .logo-ic { height: 19px; display: block; }
+  .header-inner .dash-link { font-size: .78rem; font-weight: 600; color: #fff; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.25);
+                              border-radius: 999px; padding: .42rem .95rem; }
+  .header-inner .dash-link:hover { background: rgba(255,255,255,.16); text-decoration: none; }
   .header-inner .crumb { margin-left: auto; font-size: .72rem; letter-spacing: .16em; text-transform: uppercase; color: rgba(255,255,255,.62); font-weight: 600;
                           border: 1px solid rgba(255,255,255,.18); border-radius: 999px; padding: .38rem .8rem; }
 
@@ -289,6 +292,7 @@
   @media (max-width: 640px) {
     header { padding: 0 1rem; }
     .header-inner .crumb { display: none; }
+    .header-inner .dash-link { margin-left: auto; }
     .page { padding: 1rem 1rem 2rem; }
     .hero { padding: 1.5rem 1.3rem; }
     .hero-stats { gap: 1.3rem; }
@@ -338,6 +342,7 @@ document.getElementById("gate-btn").addEventListener("click", openBoard);
     <span class="divider"></span>
     <img class="logo-fram" src="https://raw.githubusercontent.com/kamitchell588/allocator-jobs/main/Fram_F_Logo_WhitePNG%20(1).png" alt="FRAM Partners" />
     <span class="crumb">Alternative Investment Talent</span>
+    <a class="dash-link" href="overview.html">Dashboard</a>
   </div>
 </header>
 
@@ -357,7 +362,7 @@ document.getElementById("gate-btn").addEventListener("click", openBoard);
     <div class="hero-side">
       <div class="powered">Powered by</div>
       <img src="https://raw.githubusercontent.com/kamitchell588/allocator-jobs/main/Fram_F_Logo_WhitePNG%20(1).png" alt="FRAM Partners" />
-      <p>Roles gathered daily from firm career sites and filtered by Fram for allocator and investment positions. Updated November 30, 2026 at 09:58 PM.</p>
+      <p>Roles gathered daily from firm career sites and filtered by Fram for allocator and investment positions. Updated November 30, 2026 at 10:23 PM.</p>
     </div>
   </section>
 
@@ -1218,7 +1223,7 @@ document.getElementById("gate-btn").addEventListener("click", openBoard);
   </div>
 
   <footer>
-    <span>iConnections &times; Fram &middot; Alternative investment job board &middot; Updated November 30, 2026 at 09:58 PM</span>
+    <span>iConnections &times; Fram &middot; Alternative investment job board &middot; Updated November 30, 2026 at 10:23 PM</span>
     <span class="legend"><span class="row-star">&#9733;</span> Posted in the past 30 days</span>
   </footer>
 
