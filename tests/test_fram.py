@@ -32,6 +32,9 @@ many = [{"job": job(i), "blurb": ""} for i in range(S.FEATURED_PREVIEW + 3)]
 h2 = S._featured_strip_html(many)
 assert h2.count('class="feat-tile"') == S.FEATURED_PREVIEW and "feat-more" in h2 and f"View all {S.FEATURED_PREVIEW + 3}" in h2
 assert S._featured_strip_html([]) == ""
+# tiles: seniority tag and an Inquire placeholder button; the title links to the posting
+tile = S._featured_strip_html([{"job": job(1, seniority="Director / VP / Principal"), "blurb": ""}])
+assert "Director / VP / Principal" in tile and 'class="feat-inquire"' in tile and '<a class="t" href="https://x.com/1/"' in tile, tile
 rows = S._rows_html(jobs, {S._norm_url(p["job"]["url"]) for p in got})
 assert rows.count('data-fram="1"') == 7 and rows.count('data-fram="0"') == 1 and 'class="tag pick">Featured' in rows
 print("test_fram OK")
