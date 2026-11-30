@@ -44,4 +44,14 @@ assert F("Associate/Senior Associate, Capital Solutions, CLO Surveillance") == "
 assert set(map(F, ["Analyst", "Associate", "Vice President"])) == {"Investment"} and all(x in S.FUNCTIONS for x in map(F, ["Accountant", "Engineer", "Counsel"]))
 row = S._rows_html([{"title": "Fund Accountant", "company": "Acme", "firm": "Acme", "location": "", "date_posted": "", "url": "", "description": "", "function": "Finance"}])
 assert 'data-function="Finance"' in row and 'class="tag fn">Finance' in row, row
+# Dashboard page (overview.html) numbers
+import datetime as _dt
+_J = lambda t, c, sec, d: {"title": t, "company": c, "firm": c, "org_sector": sec, "date_posted": d, "location": "", "url": "", "description": "",
+                           "function": S.function_label(t)}
+_jobs = [_J("Investment Analyst", "A", "Private Equity", "2026-11-28"), _J("Fund Accountant", "A", "Private Equity", "2026-11-10"),
+         _J("Associate", "B", "Pension / Retirement", "2026-09-01"), _J("Investor Relations VP", "C", "Hedge Fund", "")]
+st = S.overview_stats(_jobs, today=_dt.date(2026, 11, 30))
+assert (st["firms"], st["roles"], st["new7"], st["new30"]) == (3, 4, 1, 2), st
+assert dict(st["sectors"])["Private Equity"] == 2 and dict(st["functions"])["Finance"] == 1 and [f for f, _ in st["functions"]] == S.FUNCTIONS
+assert st["orgs"]["Private Equity"] == [("A", 2)] and sum(n for _, n in st["sides"]) == 4
 print("test_dashboard OK")

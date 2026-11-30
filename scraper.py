@@ -41,6 +41,7 @@ OUTPUT_DIR        = os.path.dirname(os.path.abspath(__file__))
 CSV_PATH          = os.path.join(OUTPUT_DIR, "allocator_jobs.csv")
 HTML_PATH         = os.path.join(OUTPUT_DIR, "dashboard.html")
 ADMIN_PATH        = os.path.join(OUTPUT_DIR, "admin.html")
+OVERVIEW_PATH     = os.path.join(OUTPUT_DIR, "overview.html")   # the "Dashboard" page: platform summary for partners
 HIDDEN_JOBS_PATH  = os.path.join(OUTPUT_DIR, "hidden_jobs.txt")
 
 FETCH_LIMIT = 1000   # items per page
@@ -1615,6 +1616,9 @@ def generate_html(jobs: list[dict]) -> None:
   .header-inner .logo-fram {{ height: 22px; display: block; }}
   .header-inner .divider {{ width: 1px; height: 20px; background: rgba(255,255,255,.22); }}
   .header-inner .logo-ic {{ height: 19px; display: block; }}
+  .header-inner .dash-link {{ font-size: .78rem; font-weight: 600; color: #fff; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.25);
+                              border-radius: 999px; padding: .42rem .95rem; }}
+  .header-inner .dash-link:hover {{ background: rgba(255,255,255,.16); text-decoration: none; }}
   .header-inner .crumb {{ margin-left: auto; font-size: .72rem; letter-spacing: .16em; text-transform: uppercase; color: rgba(255,255,255,.62); font-weight: 600;
                           border: 1px solid rgba(255,255,255,.18); border-radius: 999px; padding: .38rem .8rem; }}
 
@@ -1858,6 +1862,7 @@ def generate_html(jobs: list[dict]) -> None:
   @media (max-width: 640px) {{
     header {{ padding: 0 1rem; }}
     .header-inner .crumb {{ display: none; }}
+    .header-inner .dash-link {{ margin-left: auto; }}
     .page {{ padding: 1rem 1rem 2rem; }}
     .hero {{ padding: 1.5rem 1.3rem; }}
     .hero-stats {{ gap: 1.3rem; }}
@@ -1907,6 +1912,7 @@ document.getElementById("gate-btn").addEventListener("click", openBoard);
     <span class="divider"></span>
     <img class="logo-fram" src="https://raw.githubusercontent.com/kamitchell588/allocator-jobs/main/Fram_F_Logo_WhitePNG%20(1).png" alt="FRAM Partners" />
     <span class="crumb">Alternative Investment Talent</span>
+    <a class="dash-link" href="overview.html">Dashboard</a>
   </div>
 </header>
 
@@ -2645,6 +2651,154 @@ function sortTableByCol(col, asc) {{
     with open(HTML_PATH, "w", encoding="utf-8") as f:
         f.write(html)
     print(f"Dashboard saved → {HTML_PATH}")
+
+
+def overview_stats(jobs: list[dict], today=None) -> dict:
+    """Numbers for the Dashboard page (overview.html), from the public jobs. Recency is counted from the
+    build date (the page is rebuilt every refresh); roles without a readable posted date count only in the total."""
+    from collections import Counter
+    today = today or datetime.now(timezone.utc).date()
+    def age(j):
+        try:
+            return (today - datetime.strptime((j.get("date_posted") or "")[:10], "%Y-%m-%d").date()).days
+        except ValueError:
+            return None
+    ages = [age(j) for j in jobs]
+    firms = Counter(j.get("firm") or j["company"] for j in jobs)
+    sectors = Counter((j.get("org_sector") or "Not classified") for j in jobs)
+    functions = Counter(j.get("function") or function_label(j.get("title", "")) for j in jobs)
+    sides = Counter({"LP": "Allocator / LP", "GP": "Direct / GP"}.get(side_for(j), "Not classified") for j in jobs)
+    firm_sector = {}
+    for j in jobs:                       # a firm sits under its most common sector
+        firm_sector.setdefault(j.get("firm") or j["company"], Counter())[j.get("org_sector") or "Not classified"] += 1
+    by_sector = {}
+    for f, c in firm_sector.items():
+        by_sector.setdefault(c.most_common(1)[0][0], []).append((f, firms[f]))
+    return {
+        "firms": len(firms), "roles": len(jobs),
+        "new7": sum(1 for a in ages if a is not None and -1 <= a <= 7),
+        "new30": sum(1 for a in ages if a is not None and -1 <= a <= 30),
+        "sectors": sectors.most_common(), "functions": [(f, functions.get(f, 0)) for f in FUNCTIONS],
+        "sides": [(k, sides.get(k, 0)) for k in ("Allocator / LP", "Direct / GP", "Not classified") if sides.get(k)],
+        "orgs": {k: sorted(v, key=lambda x: x[0].lower()) for k, v in by_sector.items()},
+    }
+
+
+def _bars_html(title: str, rows: list[tuple], total: int) -> str:
+    """Ranked horizontal bars, one hue; each bar's length is its share of all roles (a full track = 100%),
+    with the count and share written beside it (no legend needed)."""
+    pct = lambda n: (f"{n / total * 100:.0f}%" if n / total >= .005 else "<1%") if total and n else "0%"
+    items = "".join(
+        f'<li title="{escape(label)}: {n} roles ({pct(n)})">'
+        f'<span class="bl">{escape(label)}</span>'
+        f'<span class="bt"><span class="bf" style="width:{(n / total * 100 if total else 0):.1f}%"></span></span>'
+        f'<span class="bv">{n}<small>{pct(n)}</small></span></li>'
+        for label, n in rows)
+    return (f'<section class="card"><h2>{escape(title)}</h2><ul class="bars">{items}</ul>'
+            '<div class="scale" aria-hidden="true"><span>0%</span><span>50%</span><span>100% of roles</span></div></section>')
+
+
+def generate_overview_html(jobs: list[dict]) -> None:
+    st = overview_stats(jobs)
+    updated = datetime.now().strftime("%B %d, %Y")
+    core = ["Private Equity", "Growth Equity", "Venture Capital", "Private Credit", "Multi-strategy Alternatives"]
+    rank = lambda s: (core.index(s) if s in core else 50 if s != "Not classified" else 99, s)
+    org_blocks = "".join(
+        f'<div class="og"><h3>{escape(sec)} <span>{len(st["orgs"][sec])}</span></h3><ul>'
+        + "".join(f'<li><span>{escape(f)}</span><b>{n}</b></li>' for f, n in st["orgs"][sec]) + '</ul></div>'
+        for sec in sorted(st["orgs"], key=rank))
+    tiles = "".join(f'<div class="tile"><div class="k">{label}</div><div class="v">{value:,}</div></div>' for label, value in (
+        ("Organizations represented", st["firms"]), ("Active roles", st["roles"]),
+        ("Posted in the past 7 days", st["new7"]), ("Posted in the past 30 days", st["new30"]),
+        ("Featured positions", len(fram_picks_for(jobs)))))
+    html = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Dashboard — Alternative Investment Jobs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Manrope:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root {{ --ink: #252236; --ink-2: #5b5266; --muted: #868292; --purple: #7545bf; --purple-50: #f7f2ff; --line: #e9e6ee; --bg: #f8f8fb;
+           --white: #fff; --track: #f1eef6; --deep: #1c142b; --font-display: "Manrope", "DM Sans", system-ui, sans-serif; --font-body: "DM Sans", system-ui, sans-serif; }}
+  *, *::before, *::after {{ box-sizing: border-box; margin: 0; padding: 0; }}
+  body {{ font-family: var(--font-body); background: var(--bg); color: var(--ink); font-size: 14px; -webkit-font-smoothing: antialiased; }}
+  a {{ color: var(--purple); text-decoration: none; }}
+  header {{ background: var(--deep); padding: 0 2.4rem; }}
+  .hi {{ max-width: 1200px; margin: 0 auto; height: 64px; display: flex; align-items: center; gap: 1.2rem; }}
+  .hi img.ic {{ height: 19px; }} .hi img.fr {{ height: 22px; }} .hi .div {{ width: 1px; height: 20px; background: rgba(255,255,255,.22); }}
+  .hi .back {{ margin-left: auto; font-size: .78rem; font-weight: 600; color: #fff; border: 1px solid rgba(255,255,255,.25); border-radius: 999px; padding: .42rem .9rem; }}
+  .hi .back:hover {{ background: rgba(255,255,255,.08); }}
+  main {{ max-width: 1200px; margin: 0 auto; padding: 2rem 2.4rem 3rem; }}
+  .eyebrow {{ font-size: .68rem; font-weight: 700; letter-spacing: .17em; text-transform: uppercase; color: var(--purple); }}
+  h1 {{ font-family: var(--font-display); font-size: 1.7rem; font-weight: 700; letter-spacing: -.03em; margin: 0 0 .3rem; }}
+  .lede {{ color: var(--ink-2); max-width: 720px; line-height: 1.55; }}
+  .tiles {{ display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .9rem; margin: 1.5rem 0 1.1rem; }}
+  .tile {{ background: var(--white); border: 1px solid var(--line); border-radius: 10px; padding: 1.1rem 1.2rem; }}
+  .tile .k {{ font-size: .76rem; color: var(--muted); }}
+  .tile .v {{ font-family: var(--font-display); font-size: 1.9rem; font-weight: 700; letter-spacing: -.02em; margin-top: .25rem; }}
+  .grid3 {{ display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .9rem; align-items: start; }}
+  .stack {{ display: flex; flex-direction: column; gap: .9rem; }}
+  .card {{ background: var(--white); border: 1px solid var(--line); border-radius: 10px; padding: 1.15rem 1.25rem; }}
+  .card h2 {{ font-family: var(--font-display); font-size: .95rem; font-weight: 700; margin-bottom: .8rem; }}
+  .bars {{ list-style: none; display: flex; flex-direction: column; gap: .5rem; }}
+  .bars li {{ display: grid; grid-template-columns: minmax(0, 14rem) minmax(0, 1fr) 4.4rem; align-items: center; gap: .7rem; font-size: .78rem; }}
+  .bl {{ color: var(--ink-2); line-height: 1.3; }}
+  .bt {{ height: 10px; background: var(--track); border-radius: 0 4px 4px 0; }}
+  .bf {{ display: block; height: 100%; min-width: 2px; background: var(--purple); border-radius: 0 4px 4px 0; }}
+  .bars li:hover .bf {{ background: #5e349f; }}
+  .bv {{ text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }}
+  .bv small {{ color: var(--muted); font-weight: 400; margin-left: .35rem; }}
+  .scale {{ display: grid; grid-template-columns: minmax(0, 14rem) minmax(0, 1fr) 4.4rem; gap: .7rem; margin-top: .55rem; font-size: .66rem; color: var(--muted); }}
+  .scale span:nth-child(1) {{ grid-column: 2; grid-row: 1; justify-self: start; }}
+  .scale span:nth-child(2) {{ grid-column: 2; grid-row: 1; justify-self: center; }}
+  .scale span:nth-child(3) {{ grid-column: 2; grid-row: 1; justify-self: end; }}
+  .orgs {{ margin-top: .9rem; }}
+  .orgs .cols {{ columns: 3 260px; column-gap: 1.6rem; }}
+  .og {{ break-inside: avoid; margin-bottom: 1rem; }}
+  .og h3 {{ font-size: .66rem; text-transform: uppercase; letter-spacing: .15em; color: var(--muted); font-weight: 700; padding-bottom: .4rem;
+           border-bottom: 1px solid var(--line); margin-bottom: .3rem; }}
+  .og h3 span {{ color: var(--purple); margin-left: .3rem; }}
+  .og ul {{ list-style: none; }}
+  .og li {{ display: flex; justify-content: space-between; gap: .6rem; padding: .22rem 0; font-size: .8rem; }}
+  .og li b {{ font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }}
+  footer {{ margin-top: 1.6rem; color: var(--muted); font-size: .72rem; }}
+  @media (max-width: 960px) {{ .tiles {{ grid-template-columns: repeat(3, minmax(0, 1fr)); }} .grid3 {{ grid-template-columns: minmax(0, 1fr); }} }}
+  @media (max-width: 560px) {{ .tiles {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }} header {{ padding: 0 1rem; }} main {{ padding: 1.3rem 1rem 2rem; }} .bars li, .scale {{ grid-template-columns: minmax(0, 8.5rem) minmax(0, 1fr) 4rem; }}
+                               .tile .v {{ font-size: 1.5rem; }} }}
+</style>
+</head>
+<body>
+<header><div class="hi">
+  <img class="ic" src="assets/iconnections_logo_white.png" alt="iConnections" />
+  <span class="div"></span>
+  <img class="fr" src="https://raw.githubusercontent.com/kamitchell588/allocator-jobs/main/Fram_F_Logo_WhitePNG%20(1).png" alt="FRAM Partners" />
+  <a class="back" href="dashboard.html">&larr; Back to jobs</a>
+</div></header>
+<main>
+  <h1>Alternative Investment Jobs Dashboard</h1>
+  <p class="lede">Organization and open role statistics, as of {updated}.</p>
+  <div class="tiles">{tiles}</div>
+  <div class="grid3">
+    {_bars_html("Roles by sector", st["sectors"], st["roles"])}
+    <div class="stack">
+      {_bars_html("Roles by function", st["functions"], st["roles"])}
+      {_bars_html("Allocator (LP) vs direct (GP)", st["sides"], st["roles"])}
+    </div>
+  </div>
+  <section class="card orgs"><h2>Organizations represented <span style="color:var(--muted);font-weight:500;">&middot; {st["firms"]}</span></h2>
+    <div class="cols">{org_blocks}</div>
+  </section>
+  <footer>Grouped by each organization's main sector; numbers are open roles. Updated {updated}.</footer>
+</main>
+</body>
+</html>
+"""
+    with open(OVERVIEW_PATH, "w", encoding="utf-8") as f:
+        f.write(html)
+    print(f"Overview saved → {OVERVIEW_PATH}")
 
 
 def generate_admin_html(jobs: list[dict]) -> None:
@@ -3484,6 +3638,7 @@ def main():
 
     save_csv(all_jobs)
     generate_html(public_jobs)           # public dashboard (no source, no delete)
+    generate_overview_html(public_jobs)  # "Dashboard" page: platform summary
     generate_admin_html([j for j in all_jobs if j["status"] != "expired"])   # admin dashboard (source + hide buttons)
 
     # Summary by source

@@ -32,7 +32,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add dashboard.html admin.html allocator_jobs.csv
+          git add dashboard.html admin.html overview.html allocator_jobs.csv
           git diff --cached --quiet || git commit -m "Auto-refresh dashboard [skip ci]"
           git pull --rebase origin main
           git push
