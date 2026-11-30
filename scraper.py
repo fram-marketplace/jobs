@@ -1412,14 +1412,18 @@ def _featured_strip_html(picks: list[dict]) -> str:
         j = p["job"]
         firm = j.get("firm") or j["company"]
         fn = j.get("function") or function_label(j.get("title", ""))
+        senior = j.get("seniority") or ""
         tags = "".join(f'<span class="tag">{escape(t)}</span>' for t in (j.get("org_sector") if j.get("org_sector") not in ("", None, "Not classified") else "",
+                                                                         senior if senior not in ("", "Not specified") else "",
                                                                          fn if fn != "Investment" else "") if t)
         loc = short_location(j.get("location", ""))
         tiles.append(
-            f'<a class="feat-tile" href="{escape(j["url"])}" target="_blank" rel="noopener">'
-            f'<span class="t">{escape(j["title"])}</span><span class="f">{escape(firm)}</span>'
+            f'<div class="feat-tile">'
+            f'<a class="t" href="{escape(j["url"])}" target="_blank" rel="noopener">{escape(j["title"])}</a><span class="f">{escape(firm)}</span>'
             + (f'<span class="l">{_PIN_SVG}{escape(loc)}</span>' if loc else "")
-            + f'<span class="tags">{tags}</span></a>')
+            + f'<span class="tags">{tags}</span>'
+            # placeholder for a future enquiry flow: no action yet
+            + f'<button type="button" class="feat-inquire" aria-label="Inquire about {escape(j["title"])} at {escape(firm)}">Inquire</button></div>')
     if len(picks) > FEATURED_PREVIEW:
         tiles.append(f'<button type="button" class="feat-tile feat-more" data-goto="featured">View all {len(picks)}<br>featured positions &rarr;</button>')
     return ('<section id="featStrip" aria-label="Featured Positions">'
@@ -1481,6 +1485,12 @@ def _date_label(d: str) -> str:
         return ""
 
 
+def _date_cell(d: str) -> str:
+    """'Posted Nov 20, 2026' in cards; the list hides the 'Posted' word (its column header says it)."""
+    lab = _date_label(d)
+    return f'<span class="dp">Posted </span>{escape(lab[7:])}' if lab else ""
+
+
 def _rows_html(jobs: list[dict], fram_urls: set | None = None) -> str:
     rows = []
     now = datetime.now(timezone.utc).date()
@@ -1523,10 +1533,12 @@ def _rows_html(jobs: list[dict], fram_urls: set | None = None) -> str:
         rows.append(
             f'<tr class="age-{age_class}" data-company="{escape(firm)}" data-metro="{escape(j.get("metro") or "")}" '
             f'data-seniority="{escape(senior)}" data-sector="{escape(sector)}" data-function="{escape(fn)}" data-side="{side_for(j)}" data-date="{escape(raw_date)}" data-fram="{1 if is_pick else 0}">'
-            f'<td data-sort="{escape(j["title"])}">{title_cell}</td>'
-            f'<td>{escape(firm)}</td>'
+            f'<td data-sort="{escape(j["title"])}" title="{escape(j["title"])}">{title_cell}</td>'
+            f'<td title="{escape(firm)}">{escape(firm)}</td>'
             f'<td data-sort="{escape(loc)}">{loc_tag}{pick_tag}{fn_tag}{tags}</td>'
-            f'<td data-sort="{escape(raw_date)}">{escape(_date_label(raw_date))}</td>'
+            f'<td data-sort="{escape(raw_date)}">{_date_cell(raw_date)}</td>'
+            f'<td data-sort="{escape(senior)}">{escape(senior if senior != "Not specified" else "")}</td>'
+            f'<td data-sort="{escape(fn if fn != "Investment" else "")}">{fn_tag}</td>'
             f'</tr>'
         )
     return "\n".join(rows)
@@ -1770,6 +1782,51 @@ def generate_html(jobs: list[dict]) -> None:
   #tableBody td:nth-child(4) {{ grid-area: date; font-size: .74rem; color: var(--muted); white-space: nowrap; padding-top: .2rem; }}
   #tableBody td[colspan] {{ grid-column: 1 / -1; }}
   #jobsTable.hide-date td:nth-child(4) {{ display: none; }}
+  /* cards: seniority and function stay as tags in the card; their own cells and sort buttons are list-only */
+  #jobsTable:not(.list) td:nth-child(5), #jobsTable:not(.list) td:nth-child(6),
+  #jobsTable:not(.list) th[data-col="4"], #jobsTable:not(.list) th[data-col="5"] {{ display: none; }}
+  #jobsTable thead {{ right: 9rem; }}   /* leave room for the List / Cards toggle */
+
+  /* ── List layout (default): one ~48px row per role, columns aligned to the header row, thin dividers ── */
+  #jobsTable.list {{ background: var(--white); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }}
+  #jobsTable.list thead {{ position: static; width: 100%; }}
+  #jobsTable.list thead tr::before {{ content: none; }}
+  #jobsTable.list thead tr, #jobsTable.list #tableBody tr {{
+    display: grid; grid-template-columns: minmax(0, 2.6fr) minmax(0, 1.5fr) minmax(0, 1.2fr) minmax(0, 1.35fr) minmax(0, 1.15fr) 6.6rem;
+    grid-template-areas: "title firm loc sen fn date"; column-gap: 1rem; align-items: center; padding: 0 1.1rem; }}
+  #jobsTable.list thead tr {{ gap: 0 1rem; min-height: 2.4rem; background: #fcfbfd; border-bottom: 1px solid var(--line); }}
+  #jobsTable.list th {{ padding: .2rem 0; border-radius: 0; background: none; font-size: .64rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
+                        color: var(--muted); text-align: left; justify-self: start; }}
+  #jobsTable.list th:hover, #jobsTable.list th.asc, #jobsTable.list th.desc {{ background: none; color: var(--purple); }}
+  #jobsTable.list th:nth-child(1), #jobsTable.list td:nth-child(1) {{ grid-area: title; }}
+  #jobsTable.list th:nth-child(2), #jobsTable.list td:nth-child(2) {{ grid-area: firm; }}
+  #jobsTable.list th:nth-child(3), #jobsTable.list td:nth-child(3) {{ grid-area: loc; }}
+  #jobsTable.list th:nth-child(4), #jobsTable.list td:nth-child(4) {{ grid-area: date; }}
+  #jobsTable.list th:nth-child(5), #jobsTable.list td:nth-child(5) {{ grid-area: sen; }}
+  #jobsTable.list th:nth-child(6), #jobsTable.list td:nth-child(6) {{ grid-area: fn; }}
+  #jobsTable.list.hide-date th[data-col="3"], #jobsTable.list.hide-date td:nth-child(4) {{ display: block; }}
+  #jobsTable.list #tableBody {{ gap: 0; }}
+  #jobsTable.list #tableBody tr {{ min-height: 48px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; box-shadow: none; transition: background .1s; }}
+  #jobsTable.list #tableBody tr:last-child {{ border-bottom: 0; }}
+  #jobsTable.list #tableBody tr:hover {{ background: var(--purple-50); box-shadow: none; }}
+  #jobsTable.list #tableBody td {{ min-width: 0; margin: 0; padding: .55rem 0; font-size: .8rem; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
+  #jobsTable.list #tableBody td:nth-child(1) {{ font-size: .86rem; font-weight: 700; }}
+  #jobsTable.list #tableBody td:nth-child(2) {{ color: var(--ink); }}
+  #jobsTable.list #tableBody td:nth-child(3) {{ display: block; }}
+  #jobsTable.list #tableBody td:nth-child(3) .tag:not(.loc) {{ display: none; }}
+  #jobsTable.list #tableBody td:nth-child(3) .tag.loc {{ display: inline; padding: 0; background: none; color: var(--ink-2); font-size: .8rem; }}
+  #jobsTable.list #tableBody td:nth-child(3) .tag.loc svg {{ display: none; }}
+  #jobsTable.list #tableBody td:nth-child(4) {{ padding-top: .55rem; color: var(--muted); font-size: .76rem; }}
+  #jobsTable.list .dp {{ display: none; }}
+  #jobsTable.list #tableBody td:nth-child(6) .tag {{ display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: middle;
+                                                    font-size: .68rem; padding: .18rem .45rem; }}
+  #jobsTable.list .row-star {{ font-size: .75rem; margin-right: .3rem; }}
+  body.list-layout #dateToggle {{ display: none; }}   /* the list always shows the date column */
+
+  /* ── List / Cards toggle (end of the "Showing N roles" line) ── */
+  #layoutToggle {{ margin-left: auto; }}
+  #layoutToggle .pill {{ padding: .3rem .7rem; font-size: .74rem; }}
+  body.dir-view #layoutToggle {{ display: none; }}
   .row-star {{ color: var(--purple); margin-right: .35rem; font-size: .85rem; }}
   .tag {{ display: inline-flex; align-items: center; gap: .25rem; font-size: .7rem; font-weight: 500; color: var(--tag-fg); background: var(--tag-bg);
           border-radius: 5px; padding: .28rem .55rem; white-space: nowrap; }}
@@ -1826,6 +1883,13 @@ def generate_html(jobs: list[dict]) -> None:
   .feat-tile .f {{ font-size: .78rem; color: var(--purple); font-weight: 600; }}
   .feat-tile .l {{ display: inline-flex; gap: .25rem; align-items: center; font-size: .74rem; color: var(--muted); }}
   .feat-tile .tags {{ display: flex; gap: .3rem; flex-wrap: wrap; margin-top: auto; padding-top: .45rem; }}
+  .feat-tile {{ position: relative; }}
+  .feat-tile a.t {{ color: var(--ink); }}
+  .feat-tile a.t:hover {{ text-decoration: none; }}
+  .feat-tile a.t::after {{ content: ""; position: absolute; inset: 0; border-radius: 10px; }}   /* whole tile opens the job */
+  .feat-inquire {{ position: relative; z-index: 1; align-self: flex-start; margin-top: .6rem; padding: .38rem .9rem; border-radius: 999px; cursor: pointer;
+                   border: 1px solid #d6c4f0; background: var(--white); color: var(--purple); font-size: .74rem; font-weight: 700; }}
+  .feat-inquire:hover {{ background: var(--purple); border-color: var(--purple); color: #fff; }}
   .feat-more {{ align-items: center; justify-content: center; text-align: center; cursor: pointer; font-family: var(--font-display); font-weight: 700;
                 font-size: .9rem; color: var(--purple); background: var(--white); border-style: dashed; }}
   #featuredIntro {{ background: linear-gradient(140deg, var(--purple-50), var(--white) 70%); border: 1px solid var(--purple-200); border-radius: 10px;
@@ -1881,6 +1945,13 @@ def generate_html(jobs: list[dict]) -> None:
     #jobsTable thead {{ position: static; margin-bottom: .6rem; }}
     #tableBody tr {{ grid-template-columns: minmax(0, 1fr); grid-template-areas: "title" "firm" "tags" "date"; padding: 1rem; }}
     #tableBody td:nth-child(4) {{ padding-top: .6rem; }}
+    #jobsTable.list thead {{ display: none; }}
+    #jobsTable.list #tableBody tr {{ grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title title" "firm date"; row-gap: 0; padding: .55rem .9rem; }}
+    #jobsTable.list #tableBody td {{ padding: .1rem 0; }}
+    #jobsTable.list #tableBody td:nth-child(1) {{ white-space: normal; }}
+    #jobsTable.list #tableBody td:nth-child(3), #jobsTable.list #tableBody td:nth-child(5), #jobsTable.list #tableBody td:nth-child(6) {{ display: none; }}
+    #jobsTable.list #tableBody td:nth-child(4) {{ padding-top: .1rem; }}
+    #jobsTable thead {{ right: auto; }}
   }}
 </style>
 </head>
@@ -1987,17 +2058,19 @@ document.getElementById("gate-btn").addEventListener("click", openBoard);
       <div class="result-line" id="resultLine"></div>
       <div id="directory" hidden></div>
       <div class="table-wrap">
-        <table id="jobsTable" class="hide-date">
+        <table id="jobsTable" class="hide-date list">
           <thead>
             <tr>
               <th data-col="0">Title <span class="sort-icon"></span></th>
               <th data-col="1">Company <span class="sort-icon"></span></th>
               <th data-col="2">Location <span class="sort-icon"></span></th>
               <th data-col="3">Date posted <span class="sort-icon"></span></th>
+              <th data-col="4">Seniority <span class="sort-icon"></span></th>
+              <th data-col="5">Function <span class="sort-icon"></span></th>
             </tr>
           </thead>
           <tbody id="tableBody">
-            {rows if rows else '<tr><td colspan="4" style="text-align:center;padding:2rem;color:#94a3b8;">No allocator roles found in dataset.</td></tr>'}
+            {rows if rows else '<tr><td colspan="6" style="text-align:center;padding:2rem;color:#94a3b8;">No allocator roles found in dataset.</td></tr>'}
           </tbody>
         </table>
         <div id="noResults">No roles match these filters.</div>
@@ -2202,10 +2275,10 @@ function renderChips(visible) {{
   if (textTerms.length) chips.push(["“" + textLabel + "”" + (textAny ? " (any word)" : ""), () => {{ textTerms = []; textAny = false; textLabel = ""; }}]);
   resultLine.innerHTML = "";
   const c = document.createElement("span"); c.className = "count";
-  const first = (page - 1) * PAGE_SIZE + 1, last = Math.min(page * PAGE_SIZE, visible);
+  const first = (page - 1) * pageSize() + 1, last = Math.min(page * pageSize(), visible);
   const noun = view === "featured" ? (visible === 1 ? " featured position" : " featured positions") : (visible === 1 ? " role" : " roles");
   c.textContent = view === "dir" ? "Showing " + dirOrgs + (dirOrgs === 1 ? " organization" : " organizations") + " · " + visible + (visible === 1 ? " role" : " roles")
-                : visible > PAGE_SIZE ? "Showing " + first + "–" + last + " of " + visible + noun
+                : visible > pageSize() ? "Showing " + first + "–" + last + " of " + visible + noun
                                       : "Showing " + visible + noun;
   resultLine.appendChild(c);
   chips.forEach(([label, remove]) => {{
@@ -2218,10 +2291,14 @@ function renderChips(visible) {{
     const all = document.createElement("button"); all.type = "button"; all.id = "clearAll"; all.textContent = "Clear all";
     all.addEventListener("click", clearEverything); resultLine.appendChild(all);
   }}
+  resultLine.appendChild(layoutToggle);   // List / Cards, at the right end of the line
 }}
 
-// ── Pagination: at most PAGE_SIZE roles on screen; any filter change goes back to page 1 ──
-const PAGE_SIZE = 25;
+// ── Pagination: at most pageSize() roles on screen; any filter change goes back to page 1 ──
+// List (default) shows 50 per page, Cards 25; the choice is remembered in this browser
+let layout = "list";
+try {{ if (localStorage.getItem("fram_layout") === "cards") layout = "cards"; }} catch (e) {{}}
+const pageSize = () => layout === "list" ? 50 : 25;
 let page = 1;
 const pager = document.getElementById("pager");
 
@@ -2229,9 +2306,9 @@ function renderPage(scroll) {{
   const rows = Array.from(tableBody.rows).filter(r => r.dataset.company !== undefined);
   // Featured Positions view: every featured role, whatever the Jobs filters are
   const matched = view === "featured" ? rows.filter(r => r.dataset.fram === "1") : rows.filter(r => r._match);
-  const pages = Math.max(1, Math.ceil(matched.length / PAGE_SIZE));
+  const pages = Math.max(1, Math.ceil(matched.length / pageSize()));
   page = Math.min(Math.max(1, page), pages);
-  const start = (page - 1) * PAGE_SIZE, end = start + PAGE_SIZE;
+  const start = (page - 1) * pageSize(), end = start + pageSize();
   rows.forEach(r => {{ r.style.display = "none"; }});
   matched.slice(start, end).forEach(r => {{ r.style.display = ""; }});
   renderChips(matched.length);
@@ -2593,6 +2670,24 @@ document.querySelectorAll("#askSuggest button[data-q]").forEach(b => b.addEventL
 buildFilters();
 buildPills();
 buildNewJobs();
+
+// ── List / Cards toggle ──
+const layoutToggle = document.createElement("span");
+layoutToggle.id = "layoutToggle"; layoutToggle.className = "seg"; layoutToggle.setAttribute("role", "group"); layoutToggle.setAttribute("aria-label", "Layout");
+[["list", "List"], ["cards", "Cards"]].forEach(([v, label]) => {{
+  const b = document.createElement("button"); b.type = "button"; b.className = "pill"; b.dataset.l = v; b.textContent = label;
+  b.addEventListener("click", () => setLayout(v)); layoutToggle.appendChild(b);
+}});
+function setLayout(v, render = true) {{
+  layout = v;
+  document.getElementById("jobsTable").classList.toggle("list", v === "list");
+  document.body.classList.toggle("list-layout", v === "list");
+  layoutToggle.querySelectorAll(".pill").forEach(b => {{ const on = b.dataset.l === v; b.classList.toggle("active", on); b.setAttribute("aria-pressed", on); }});
+  if (!render) return;
+  try {{ localStorage.setItem("fram_layout", v); }} catch (e) {{}}
+  page = 1; renderPage(false);
+}}
+setLayout(layout, false);   // apply the remembered choice before the first render
 
 // ── Show / hide the Date Posted column (hidden by default) ──
 (function() {{

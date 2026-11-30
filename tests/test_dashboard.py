@@ -23,7 +23,7 @@ assert S.firm_name("Apollo Information Systems") == "Apollo Information Systems"
 assert S.firm_name("The Wilshire Group") == "The Wilshire Group" and S.firm_name("Wilshire Advisors LLC") == "Wilshire"
 assert S.firm_name("Some Unlisted Firm LLC") == "Some Unlisted Firm LLC" and S.firm_name("") == ""
 row = S._rows_html([{"title": "Analyst", "company": "Careers at KKR", "firm": "KKR", "location": "", "date_posted": "", "url": "", "description": ""}])
-assert 'data-company="KKR"' in row and "<td>KKR</td>" in row, row
+assert 'data-company="KKR"' in row and '<td title="KKR">KKR</td>' in row, row
 # Ask box: firms carry their other names from data/orgs.csv, including firms shown under a feed name
 al = S._firm_aliases([{"company": "CPP Investments | Investissements RPC", "firm": S.firm_name("CPP Investments | Investissements RPC")},
                       {"company": "Careers at KKR", "firm": "KKR"}])
@@ -54,4 +54,11 @@ st = S.overview_stats(_jobs, today=_dt.date(2026, 11, 30))
 assert (st["firms"], st["roles"], st["new7"], st["new30"]) == (3, 4, 1, 2), st
 assert dict(st["sectors"])["Private Equity"] == 2 and dict(st["functions"])["Finance"] == 1 and [f for f, _ in st["functions"]] == S.FUNCTIONS
 assert st["orgs"]["Private Equity"] == [("A", 2)] and sum(n for _, n in st["sides"]) == 4
+# List layout cells: title, firm, location+tags, date, seniority, function (tag only when not Investment)
+row = S._rows_html([{"title": "Fund Accountant", "company": "Acme", "firm": "Acme", "location": "Boston, MA", "date_posted": "2026-11-20", "url": "http://x",
+                     "description": "", "seniority": "Analyst / Associate", "function": "Finance"}])
+assert row.count("<td") == 6 and '<span class="dp">Posted </span>Nov 20, 2026' in row and '<td data-sort="Analyst / Associate">Analyst / Associate</td>' in row, row
+row = S._rows_html([{"title": "Investment Analyst", "company": "Acme", "firm": "Acme", "location": "", "date_posted": "", "url": "", "description": "",
+                     "seniority": "Not specified", "function": "Investment"}])
+assert '<td data-sort="Not specified"></td><td data-sort=""></td></tr>' in row, row   # empty cells; seniority still sorts as 'Not specified'
 print("test_dashboard OK")
