@@ -1538,7 +1538,7 @@ def _rows_html(jobs: list[dict], fram_urls: set | None = None) -> str:
             f'<td data-sort="{escape(loc)}">{loc_tag}{pick_tag}{fn_tag}{tags}</td>'
             f'<td data-sort="{escape(raw_date)}">{_date_cell(raw_date)}</td>'
             f'<td data-sort="{escape(senior)}">{escape(senior if senior != "Not specified" else "")}</td>'
-            f'<td data-sort="{escape(fn if fn != "Investment" else "")}">{fn_tag}</td>'
+            f'<td data-sort="{escape(sector)}">{escape(sector if sector != "Not classified" else "")}</td>'
             f'</tr>'
         )
     return "\n".join(rows)
@@ -1574,7 +1574,8 @@ def generate_html(jobs: list[dict]) -> None:
     firm_aliases_json = json.dumps(_firm_aliases(jobs), ensure_ascii=False).replace("</", "<\\/")
     functions_json = json.dumps(FUNCTIONS)
     fram     = fram_picks_for(jobs)
-    rows     = _rows_html(jobs, {_norm_url(p["job"]["url"]) for p in fram})
+    by_date  = sorted(jobs, key=lambda j: (j.get("date_posted") or "")[:10], reverse=True)   # newest first; undated last
+    rows     = _rows_html(by_date, {_norm_url(p["job"]["url"]) for p in fram})
     fram_html = _featured_strip_html(fram)
     featured_n = len(fram)
     chips    = _top_companies_html(stats["top_companies"])
@@ -1782,7 +1783,7 @@ def generate_html(jobs: list[dict]) -> None:
   #tableBody td:nth-child(4) {{ grid-area: date; font-size: .74rem; color: var(--muted); white-space: nowrap; padding-top: .2rem; }}
   #tableBody td[colspan] {{ grid-column: 1 / -1; }}
   #jobsTable.hide-date td:nth-child(4) {{ display: none; }}
-  /* cards: seniority and function stay as tags in the card; their own cells and sort buttons are list-only */
+  /* cards: seniority and sector stay as tags in the card; their own cells and sort buttons are list-only */
   #jobsTable:not(.list) td:nth-child(5), #jobsTable:not(.list) td:nth-child(6),
   #jobsTable:not(.list) th[data-col="4"], #jobsTable:not(.list) th[data-col="5"] {{ display: none; }}
   #jobsTable thead {{ right: 9rem; }}   /* leave room for the List / Cards toggle */
@@ -1793,7 +1794,7 @@ def generate_html(jobs: list[dict]) -> None:
   #jobsTable.list thead tr::before {{ content: none; }}
   #jobsTable.list thead tr, #jobsTable.list #tableBody tr {{
     display: grid; grid-template-columns: minmax(0, 2.6fr) minmax(0, 1.5fr) minmax(0, 1.2fr) minmax(0, 1.35fr) minmax(0, 1.15fr) 6.6rem;
-    grid-template-areas: "title firm loc sen fn date"; column-gap: 1rem; align-items: center; padding: 0 1.1rem; }}
+    grid-template-areas: "title firm loc sen sec date"; column-gap: 1rem; align-items: center; padding: 0 1.1rem; }}
   #jobsTable.list thead tr {{ gap: 0 1rem; min-height: 2.4rem; background: #fcfbfd; border-bottom: 1px solid var(--line); }}
   #jobsTable.list th {{ padding: .2rem 0; border-radius: 0; background: none; font-size: .64rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
                         color: var(--muted); text-align: left; justify-self: start; }}
@@ -1803,7 +1804,7 @@ def generate_html(jobs: list[dict]) -> None:
   #jobsTable.list th:nth-child(3), #jobsTable.list td:nth-child(3) {{ grid-area: loc; }}
   #jobsTable.list th:nth-child(4), #jobsTable.list td:nth-child(4) {{ grid-area: date; }}
   #jobsTable.list th:nth-child(5), #jobsTable.list td:nth-child(5) {{ grid-area: sen; }}
-  #jobsTable.list th:nth-child(6), #jobsTable.list td:nth-child(6) {{ grid-area: fn; }}
+  #jobsTable.list th:nth-child(6), #jobsTable.list td:nth-child(6) {{ grid-area: sec; }}
   #jobsTable.list.hide-date th[data-col="3"], #jobsTable.list.hide-date td:nth-child(4) {{ display: block; }}
   #jobsTable.list #tableBody {{ gap: 0; }}
   #jobsTable.list #tableBody tr {{ min-height: 48px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; box-shadow: none; transition: background .1s; }}
@@ -1818,8 +1819,6 @@ def generate_html(jobs: list[dict]) -> None:
   #jobsTable.list #tableBody td:nth-child(3) .tag.loc svg {{ display: none; }}
   #jobsTable.list #tableBody td:nth-child(4) {{ padding-top: .55rem; color: var(--muted); font-size: .76rem; }}
   #jobsTable.list .dp {{ display: none; }}
-  #jobsTable.list #tableBody td:nth-child(6) .tag {{ display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: middle;
-                                                    font-size: .68rem; padding: .18rem .45rem; }}
   #jobsTable.list .row-star {{ font-size: .75rem; margin-right: .3rem; }}
   body.list-layout #dateToggle {{ display: none; }}   /* the list always shows the date column */
 
@@ -2066,7 +2065,7 @@ document.getElementById("gate-btn").addEventListener("click", openBoard);
               <th data-col="2">Location <span class="sort-icon"></span></th>
               <th data-col="3">Date posted <span class="sort-icon"></span></th>
               <th data-col="4">Seniority <span class="sort-icon"></span></th>
-              <th data-col="5">Function <span class="sort-icon"></span></th>
+              <th data-col="5">Sector <span class="sort-icon"></span></th>
             </tr>
           </thead>
           <tbody id="tableBody">
@@ -2710,7 +2709,8 @@ Array.from(tableBody.rows).forEach(r => {{
 if (location.hash === "#directory") setView("dir"); else if (location.hash === "#featured") setView("featured"); else filterTable();
 
 // ── Column sort ──
-let sortCol = -1, sortAsc = true;
+let sortCol = 3, sortAsc = false;   // rows arrive newest first: show that on the Date posted header
+document.querySelector('th[data-col="3"]').classList.add("desc");
 
 document.querySelectorAll("th[data-col]").forEach(th => {{
   th.addEventListener("click", () => {{
@@ -2729,8 +2729,10 @@ document.querySelectorAll("th[data-col]").forEach(th => {{
 function sortTableByCol(col, asc) {{
   const rows = Array.from(tableBody.rows);
   rows.sort((a, b) => {{
-    const ta = (a.cells[col].dataset.sort || a.cells[col].textContent).trim().toLowerCase();
-    const tb = (b.cells[col].dataset.sort || b.cells[col].textContent).trim().toLowerCase();
+    const key = r => {{ const c = r.cells[col], v = (c.dataset.sort !== undefined ? c.dataset.sort : c.textContent).trim().toLowerCase();
+                        return v === "not specified" || v === "not classified" ? "" : v; }};
+    const ta = key(a), tb = key(b);
+    if (!ta !== !tb) return ta ? -1 : 1;   // blanks (no date, no seniority …) stay at the bottom either way
     return asc ? ta.localeCompare(tb) : tb.localeCompare(ta);
   }});
   rows.forEach(r => tableBody.appendChild(r));

@@ -54,10 +54,10 @@ st = S.overview_stats(_jobs, today=_dt.date(2026, 11, 30))
 assert (st["firms"], st["roles"], st["new7"], st["new30"]) == (3, 4, 1, 2), st
 assert dict(st["sectors"])["Private Equity"] == 2 and dict(st["functions"])["Finance"] == 1 and [f for f, _ in st["functions"]] == S.FUNCTIONS
 assert st["orgs"]["Private Equity"] == [("A", 2)] and sum(n for _, n in st["sides"]) == 4
-# List layout cells: title, firm, location+tags, date, seniority, function (tag only when not Investment)
+# List layout cells: title, firm, location+tags, date, seniority, sector (plain text)
 row = S._rows_html([{"title": "Fund Accountant", "company": "Acme", "firm": "Acme", "location": "Boston, MA", "date_posted": "2026-11-20", "url": "http://x",
-                     "description": "", "seniority": "Analyst / Associate", "function": "Finance"}])
-assert row.count("<td") == 6 and '<span class="dp">Posted </span>Nov 20, 2026' in row and '<td data-sort="Analyst / Associate">Analyst / Associate</td>' in row, row
+                     "description": "", "seniority": "Analyst / Associate", "function": "Finance", "org_sector": "Hedge Fund"}])
+assert row.count("<td") == 6 and '<span class="dp">Posted </span>Nov 20, 2026' in row and '<td data-sort="Analyst / Associate">Analyst / Associate</td><td data-sort="Hedge Fund">Hedge Fund</td></tr>' in row, row
 row = S._rows_html([{"title": "Investment Analyst", "company": "Acme", "firm": "Acme", "location": "", "date_posted": "", "url": "", "description": "",
                      "seniority": "Not specified", "function": "Investment"}])
 assert '<td data-sort="Not specified"></td><td data-sort=""></td></tr>' in row, row   # empty cells; seniority still sorts as 'Not specified'
