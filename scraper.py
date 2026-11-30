@@ -1669,13 +1669,15 @@ def generate_html(jobs: list[dict]) -> None:
   .pill:hover {{ border-color: #cdbfe3; color: var(--ink); }}
   .pill.active {{ background: var(--purple-100); color: var(--purple); border-color: #d6c4f0; font-weight: 700; }}
   .pill .n {{ opacity: .65; margin-left: .25rem; font-size: .7rem; font-weight: 500; }}
+  #sidePills {{ display: inline-flex; align-items: center; gap: .5rem; }}
+  #sidePills .pill-label {{ width: auto; margin-left: .3rem; }}
   .seg {{ display: inline-flex; background: var(--purple-50); border: 1px solid #ece3f6; border-radius: 8px; padding: 3px; gap: 2px; }}
   .seg .pill {{ border-color: transparent; background: none; padding: .36rem .75rem; border-radius: 5px; }}
   .seg .pill.active {{ background: var(--white); border-color: #e2d6f2; box-shadow: 0 1px 2px rgba(37,34,54,.06); }}
   .fram-key {{ font-size: .9em; margin-right: .15rem; }}
 
   .table-toolbar {{ display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .8rem;
-                    padding: .95rem 1.2rem; border-top: 1px solid var(--line); }}
+                    padding: .95rem 1.2rem; }}
   .table-toolbar h2 {{ font-family: var(--font-display); font-size: 1.02rem; font-weight: 700; letter-spacing: -.015em; }}
   /* ── Ask box: plain-English search under "All Roles" ── */
   .ask {{ padding: 0 1.2rem 1.15rem; }}
@@ -1799,13 +1801,7 @@ def generate_html(jobs: list[dict]) -> None:
   .dir-empty {{ text-align: center; padding: 2rem; color: var(--muted); }}
 
   /* ── Featured Positions: highlighted first tab, tile strip under the tabs, and its own view ── */
-  .view-tab.feat {{ align-self: center; margin-bottom: .55rem; padding: .5rem .95rem; border: 0; border-radius: 999px; color: #fff; font-weight: 700;
-                    background: linear-gradient(120deg, var(--purple), #9a6ae0); box-shadow: 0 4px 14px rgba(117,69,191,.28); }}
-  .view-tab.feat:hover {{ color: #fff; background: linear-gradient(120deg, var(--purple-dk), var(--purple)); }}
-  .view-tab.feat.active {{ color: #fff; border-bottom-color: transparent; box-shadow: 0 0 0 3px var(--purple-100), 0 4px 14px rgba(117,69,191,.32); }}
-  .view-tab.feat .badge, .view-tab.feat.active .badge {{ background: rgba(255,255,255,.22); color: #fff; }}
   .feat-star {{ color: #f5c76b; }}
-  .view-tab.feat .feat-star {{ color: #ffe3a3; }}
   body.dir-view #featStrip, body.feat-view #featStrip, body.feat-view .panel, body.feat-view #dateToggle,
   body.feat-view #resultLine, body.feat-view #jobsTable thead {{ display: none !important; }}
   body.feat-view .table-wrap {{ margin-top: 1rem; }}
@@ -1939,7 +1935,7 @@ document.getElementById("gate-btn").addEventListener("click", openBoard);
     <!-- Jobs list / Organization directory (same filters drive both views) -->
     <section class="board table-section">
       <div class="view-tabs" role="tablist">
-        <button type="button" class="view-tab feat" id="tabFeat" data-view="featured" role="tab" aria-selected="false"><span class="feat-star" aria-hidden="true">&#9733;</span> Featured Positions <span class="badge">{featured_n}</span></button>
+        <button type="button" class="view-tab" id="tabFeat" data-view="featured" role="tab" aria-selected="false">Featured Positions <span class="badge">{featured_n}</span></button>
         <button type="button" class="view-tab active" id="tabJobs" data-view="jobs" role="tab" aria-selected="true">Jobs <span class="badge" id="tabJobsN"></span></button>
         <button type="button" class="view-tab" id="tabDir" data-view="dir" role="tab" aria-selected="false">Organization Directory <span class="badge" id="tabDirN"></span></button>
       </div>
@@ -1951,9 +1947,6 @@ document.getElementById("gate-btn").addEventListener("click", openBoard);
       </section>
       {fram_html}
       <div class="panel">
-        <div class="pill-row" id="sectorPills"></div>
-        <div class="pill-row mid" id="fnPills"></div>
-        <div class="pill-row second" id="sidePills"></div>
         <div class="table-toolbar">
           <div style="display:flex;align-items:center;gap:.9rem;flex-wrap:wrap;">
             <h2 id="viewTitle">All Roles</h2>
@@ -2039,24 +2032,22 @@ const CORE_SECTORS = ["Private Equity", "Growth Equity", "Venture Capital", "Pri
 const SIDES = [["", "All"], ["LP", "Allocator / LP"], ["GP", "Direct / GP"]];
 
 // Dropdown filters: label, how to read a value list from a row, optional fixed option order
+const SECTOR_RANK = s => {{ const i = CORE_SECTORS.indexOf(s); return i >= 0 ? i : (s === "Not classified" || !s) ? 99 : 50; }};
 const FILTERS = [
+  {{ key: "sector",    label: "Sector",    get: r => [r.dataset.sector || "Not classified"], rank: SECTOR_RANK }},
+  {{ key: "function",  label: "Function",  get: r => [r.dataset.function || "Investment"], order: {functions_json} }},
   {{ key: "company",   label: "Company",   get: r => [r.dataset.company || ""] }},
   {{ key: "metro",     label: "Location",  get: r => [r.dataset.metro || "Remote / Unknown"], byCount: true, last: ["Other US", "Other Canada", "Remote / Unknown"] }},
   {{ key: "seniority", label: "Seniority", get: r => [r.dataset.seniority || "Not specified"], order: SENIORITY_ORDER }},
 ];
 const selected = {{}};   // key -> Set of chosen values (empty = no restriction)
-const sectorSel = new Set();   // empty = All; otherwise any of the core sector names / "Other" (multi-select)
 const FUNCTIONS = {functions_json};
-const fnSel = new Set();       // empty = All; otherwise any of FUNCTIONS (multi-select)
 const sideSel = new Set();     // empty = All; "LP" and/or "GP" (multi-select)
 let framOnly = false;          // true = only Featured Positions (set by the Ask box; the Featured tab is its own view)
 let newRange = 0;      // 0 = all jobs, 7, or 30
-// Ask box state: keyword groups (each group = alternatives; every group must match, or any group when textAny),
-// and exact sectors outside the five core pills (Pension / Retirement, Hedge Fund …)
+// Ask box state: keyword groups (each group = alternatives; every group must match, or any group when textAny)
 let textTerms = [], textAny = false, textLabel = "";
-const nlTypes = new Set();
 
-const bucketOf = r => CORE_SECTORS.includes(r.dataset.sector) ? r.dataset.sector : "Other";
 
 // ── "New jobs" windows are measured from the visitor's date at page load, so they stay current between daily rebuilds.
 //    Jobs with no readable posted date never match 7 / 30 days (they only show with no range chosen). ──
@@ -2082,69 +2073,31 @@ function passes(row, ignore) {{
     const sel = selected[f.key];
     if (sel && sel.size && !f.get(row).some(v => sel.has(v))) return false;
   }}
-  if (ignore !== "sector" && sectorSel.size && !sectorSel.has(bucketOf(row))) return false;
-  if (ignore !== "sector" && nlTypes.size && !nlTypes.has(row.dataset.sector)) return false;
-  if (ignore !== "function" && fnSel.size && !fnSel.has(row.dataset.function)) return false;
   if (ignore !== "side" && sideSel.size && !sideSel.has(row.dataset.side)) return false;
   if (framOnly && row.dataset.fram !== "1") return false;
   if (newRange && !inRange(row, newRange)) return false;
   return true;
 }}
 
+// Focus (Allocator / LP vs Direct / GP): a small toggle at the end of the dropdown row
 function buildPills() {{
-  const sp = document.getElementById("sectorPills"), dp = document.getElementById("sidePills");
-  sp.innerHTML = '<span class="pill-label">Sector</span>';
-  [["", "All"], ...CORE_SECTORS.map(s => [s, s]), ["Other", "Other"]].forEach(([v, label]) => {{
-    const b = document.createElement("button"); b.type = "button"; b.className = "pill"; b.dataset.v = v;
-    b.innerHTML = label + ' <span class="n"></span>';
-    b.addEventListener("click", () => {{
-      nlTypes.clear();
-      if (v === "") sectorSel.clear(); else if (sectorSel.has(v)) sectorSel.delete(v); else sectorSel.add(v);
-      filterTable();
-    }});
-    sp.appendChild(b);
-  }});
-  const fp = document.getElementById("fnPills");
-  fp.innerHTML = '<span class="pill-label">Function</span>';
-  [["", "All"], ...FUNCTIONS.map(f => [f, f])].forEach(([v, label]) => {{
-    const b = document.createElement("button"); b.type = "button"; b.className = "pill"; b.dataset.v = v;
-    b.innerHTML = label + ' <span class="n"></span>';
-    b.addEventListener("click", () => {{
-      if (v === "") fnSel.clear(); else if (fnSel.has(v)) fnSel.delete(v); else fnSel.add(v);
-      filterTable();
-    }});
-    fp.appendChild(b);
-  }});
+  const dp = document.createElement("span"); dp.id = "sidePills";
   dp.innerHTML = '<span class="pill-label">Focus</span><span class="seg"></span>';
   SIDES.forEach(([v, label]) => {{
     const b = document.createElement("button"); b.type = "button"; b.className = "pill"; b.dataset.v = v;
-    b.innerHTML = label + ' <span class="n"></span>';
+    b.textContent = label;
     b.addEventListener("click", () => {{
       if (v === "") sideSel.clear(); else if (sideSel.has(v)) sideSel.delete(v); else sideSel.add(v);
       filterTable();
     }});
     dp.querySelector(".seg").appendChild(b);
   }});
+  filterBar.appendChild(dp);
 }}
 
-function updatePills(rows) {{
-  const bySector = {{}}, bySide = {{}}, byFn = {{}};
-  rows.forEach(r => {{
-    if (passes(r, "function")) {{ const k = r.dataset.function; byFn[k] = (byFn[k] || 0) + 1; byFn[""] = (byFn[""] || 0) + 1; }}
-    if (passes(r, "sector")) {{ const k = bucketOf(r); bySector[k] = (bySector[k] || 0) + 1; bySector[""] = (bySector[""] || 0) + 1; }}
-    if (passes(r, "side")) {{ const k = r.dataset.side || "none"; bySide[k] = (bySide[k] || 0) + 1; bySide[""] = (bySide[""] || 0) + 1; }}
-  }});
-  document.querySelectorAll("#sectorPills .pill").forEach(b => {{
-    b.classList.toggle("active", b.dataset.v === "" ? sectorSel.size === 0 && nlTypes.size === 0 : sectorSel.has(b.dataset.v));
-    b.querySelector(".n").textContent = bySector[b.dataset.v] || 0;
-  }});
-  document.querySelectorAll("#fnPills .pill").forEach(b => {{
-    b.classList.toggle("active", b.dataset.v === "" ? fnSel.size === 0 : fnSel.has(b.dataset.v));
-    b.querySelector(".n").textContent = byFn[b.dataset.v] || 0;
-  }});
+function updatePills() {{
   document.querySelectorAll("#sidePills .pill[data-v]").forEach(b => {{
     b.classList.toggle("active", b.dataset.v === "" ? sideSel.size === 0 : sideSel.has(b.dataset.v));
-    b.querySelector(".n").textContent = bySide[b.dataset.v] || 0;
   }});
 }}
 
@@ -2157,7 +2110,8 @@ function buildFilters() {{
     rows.forEach(r => {{ f.get(r).forEach(v => {{ if (v) counts[v] = (counts[v] || 0) + 1; }}); }});
     let opts = Object.keys(counts);
     const lastIdx = o => (f.last || []).indexOf(o);
-    opts = f.order ? opts.filter(o => f.order.includes(o)).sort((a, b) => f.order.indexOf(a) - f.order.indexOf(b))
+    opts = f.rank ? opts.sort((a, b) => f.rank(a) - f.rank(b) || a.localeCompare(b))
+         : f.order ? opts.filter(o => f.order.includes(o)).sort((a, b) => f.order.indexOf(a) - f.order.indexOf(b))
          : f.byCount ? opts.sort((a, b) => (lastIdx(a) >= 0) - (lastIdx(b) >= 0) || lastIdx(a) - lastIdx(b) || counts[b] - counts[a] || a.localeCompare(b))
                      : opts.sort((a, b) => a.localeCompare(b));
     if (!opts.length) return;
@@ -2174,7 +2128,7 @@ function buildFilters() {{
       const lab = document.createElement("label"); lab.className = "ms-opt"; lab.dataset.v = o.toLowerCase();
       const cb = document.createElement("input"); cb.type = "checkbox";
       cb.addEventListener("change", () => {{ cb.checked ? selected[f.key].add(o) : selected[f.key].delete(o); filterTable(); }});
-      lab.appendChild(cb); lab.appendChild(document.createTextNode(o + " (" + counts[o] + ")"));
+      lab.appendChild(cb); lab.appendChild(document.createTextNode(o));
       lab._cb = cb; f._labs[o] = lab; list.appendChild(lab);
     }});
     panel.appendChild(list);
@@ -2228,20 +2182,17 @@ function buildNewJobs() {{
 function clearEverything() {{
   FILTERS.forEach(f => f._reset && f._reset());
   FILTERS.forEach(f => f._update && f._update());
-  window.setNewRange(0); sectorSel.clear(); fnSel.clear(); sideSel.clear(); framOnly = false; searchBox.value = "";
-  nlTypes.clear(); textTerms = []; textAny = false; textLabel = ""; askReply.hidden = true; askSuggest.hidden = false;
+  window.setNewRange(0); sideSel.clear(); framOnly = false; searchBox.value = "";
+  textTerms = []; textAny = false; textLabel = ""; askReply.hidden = true; askSuggest.hidden = false;
   filterTable();
 }}
 
 function renderChips(visible) {{
   const chips = [];
-  sectorSel.forEach(v => chips.push([v, () => sectorSel.delete(v)]));
-  fnSel.forEach(v => chips.push([v, () => fnSel.delete(v)]));
   sideSel.forEach(v => chips.push([v === "LP" ? "Allocator / LP" : "Direct / GP", () => sideSel.delete(v)]));
   if (framOnly) chips.push(["Featured Positions", () => {{ framOnly = false; }}]);
   if (newRange) chips.push(["New jobs: past " + newRange + " days", () => window.setNewRange(0)]);
   FILTERS.forEach(f => selected[f.key].forEach(v => chips.push([v, () => f._remove(v)])));
-  nlTypes.forEach(v => chips.push([v, () => nlTypes.delete(v)]));
   if (textTerms.length) chips.push(["“" + textLabel + "”" + (textAny ? " (any word)" : ""), () => {{ textTerms = []; textAny = false; textLabel = ""; }}]);
   resultLine.innerHTML = "";
   const c = document.createElement("span"); c.className = "count";
@@ -2315,7 +2266,7 @@ function filterTable() {{
     if (row._match) visible++;
   }});
   FILTERS.forEach(f => f._update && f._update());
-  updatePills(rows);
+  updatePills();
   document.getElementById("tabJobsN").textContent = visible;
   document.getElementById("tabDirN").textContent = new Set(rows.filter(r => r._match).map(r => r.dataset.company)).size;
   page = 1;
@@ -2330,7 +2281,6 @@ function filterTable() {{
 let view = "jobs";
 let dirOrgs = 0;
 const directory = document.getElementById("directory");
-const SECTOR_RANK = s => {{ const i = CORE_SECTORS.indexOf(s); return i >= 0 ? i : (s === "Not classified" || !s) ? 99 : 50; }};
 
 function renderDirectory(rows) {{
   const groups = {{}};   // sector -> company -> role count
@@ -2566,13 +2516,11 @@ function runAsk(text) {{
   text = (text || "").trim();
   // each question starts from a clean board, like a new turn in a chat
   FILTERS.forEach(f => f._reset && f._reset());
-  sectorSel.clear(); fnSel.clear(); sideSel.clear(); nlTypes.clear(); framOnly = false; window.setNewRange(0);
+  sideSel.clear(); framOnly = false; window.setNewRange(0);
   textTerms = []; textAny = false; textLabel = "";
   if (!text) {{ askReply.hidden = true; askSuggest.hidden = false; filterTable(); return; }}
   const p = parseAsk(text);
-  p.sectors.forEach(v => sectorSel.add(v));
-  p.functions.forEach(v => fnSel.add(v));
-  p.types.forEach(v => nlTypes.add(v));
+  const sectors = setPicks("sector", [...p.sectors, ...p.types]), functions = setPicks("function", p.functions);
   p.side.forEach(v => sideSel.add(v));
   framOnly = p.fram;
   if (p.newRange) window.setNewRange(p.newRange);
@@ -2588,7 +2536,7 @@ function runAsk(text) {{
   // nothing found: loosen the question one step at a time and say so in the reply
   let relaxed = "";
   if (!matchedRows().length && textTerms.length > 1) {{ textAny = true; filterTable(); if (matchedRows().length) relaxed = "any"; }}
-  const structured = sectorSel.size || fnSel.size || nlTypes.size || sideSel.size || framOnly || newRange || levels.length || metros.length || companies.length;
+  const structured = sectors.length || functions.length || sideSel.size || framOnly || newRange || levels.length || metros.length || companies.length;
   if (!matchedRows().length && textTerms.length && structured) {{
     const keep = [textTerms, textAny, textLabel];
     textTerms = []; textAny = false; filterTable();
@@ -2636,8 +2584,8 @@ searchBox.addEventListener("input", () => {{
   if (!searchBox.value.trim() && (textTerms.length || !askReply.hidden)) {{ textTerms = []; textAny = false; textLabel = ""; askReply.hidden = true; askSuggest.hidden = false; filterTable(); }}
 }});
 document.querySelectorAll("#askSuggest button[data-q]").forEach(b => b.addEventListener("click", () => {{ searchBox.value = b.dataset.q; runAsk(b.dataset.q); }}));
-buildPills();
 buildFilters();
+buildPills();
 buildNewJobs();
 
 // ── Show / hide the Date Posted column (hidden by default) ──
