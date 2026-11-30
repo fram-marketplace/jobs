@@ -1368,7 +1368,7 @@ def enrich(j: dict) -> dict:
     return j
 
 
-FRAM_MAX = 5
+FEATURED_PREVIEW = 8   # tiles in the strip under the tabs; the Featured Positions tab lists every pick
 
 
 def _norm_url(u: str) -> str:
@@ -1376,14 +1376,15 @@ def _norm_url(u: str) -> str:
 
 
 def load_fram_picks() -> list[tuple[str, str]]:
-    """data/fram_selections.csv (url,comment) in file order. A row without a blurb is ignored; duplicates keep the first."""
+    """data/fram_selections.csv (url,comment) in file order: the Featured Positions. The comment is an optional internal note
+    (not shown publicly); duplicates keep the first."""
     path = pathlib.Path(__file__).parent / "data" / "fram_selections.csv"
     out, seen = [], set()
     try:
         with open(path, newline="", encoding="utf-8-sig") as f:
             for r in csv.DictReader(f):
                 u, c = (r.get("url") or "").strip(), " ".join((r.get("comment") or "").split())
-                if u and c and _norm_url(u) not in seen:
+                if u and _norm_url(u) not in seen:
                     seen.add(_norm_url(u)); out.append((u, c))
     except FileNotFoundError:
         pass
@@ -1391,30 +1392,42 @@ def load_fram_picks() -> list[tuple[str, str]]:
 
 
 def fram_picks_for(jobs: list[dict]) -> list[dict]:
-    """Picks that are still on the (public) board, in file order, capped at FRAM_MAX. A hidden or expired role is not in `jobs`, so it drops off."""
+    """Featured picks that are still on the (public) board, in file order (no limit). A hidden or expired role is not in `jobs`, so it drops off."""
     by_url = {_norm_url(j.get("url")): j for j in jobs if j.get("url")}
     picks = []
     for u, c in load_fram_picks():
         j = by_url.get(_norm_url(u))
         if j:
             picks.append({"job": j, "blurb": c})
-        if len(picks) >= FRAM_MAX:
-            break
     return picks
 
 
-def _fram_strip_html(picks: list[dict]) -> str:
+def _featured_strip_html(picks: list[dict]) -> str:
+    """Featured Positions preview under the tabs: up to FEATURED_PREVIEW tiles left to right, then 'View all'."""
     if not picks:
         return ""
-    cards = "".join(
-        '<div class="fram-card">'
-        f'<a class="fram-title" href="{escape(p["job"]["url"])}" target="_blank" rel="noopener"><span class="fram-key">&#128273;</span> {escape(p["job"]["title"])}</a>'
-        f'<div class="fram-firm">{escape(p["job"].get("firm") or p["job"]["company"])}</div>'
-        f'<p class="fram-blurb">{escape(p["blurb"])}</p></div>'
-        for p in picks
-    )
-    return (f'<div class="fram-strip"><div class="fram-head"><span class="fram-key">&#128273;</span> Fram Selections '
-            f'<span class="fram-sub">Roles our team thinks merit a closer look</span></div><div class="fram-cards">{cards}</div></div>')
+    tiles = []
+    for p in picks[:FEATURED_PREVIEW]:
+        j = p["job"]
+        firm = j.get("firm") or j["company"]
+        initial = next((ch for ch in firm if ch.isalnum()), "·").upper()
+        fn = j.get("function") or function_label(j.get("title", ""))
+        tags = "".join(f'<span class="tag">{escape(t)}</span>' for t in (j.get("org_sector") if j.get("org_sector") not in ("", None, "Not classified") else "",
+                                                                         fn if fn != "Investment" else "") if t)
+        loc = short_location(j.get("location", ""))
+        tiles.append(
+            f'<a class="feat-tile" href="{escape(j["url"])}" target="_blank" rel="noopener">'
+            f'<span class="ini" aria-hidden="true">{escape(initial)}</span>'
+            f'<span class="t">{escape(j["title"])}</span><span class="f">{escape(firm)}</span>'
+            + (f'<span class="l">{_PIN_SVG}{escape(loc)}</span>' if loc else "")
+            + f'<span class="tags">{tags}</span></a>')
+    if len(picks) > FEATURED_PREVIEW:
+        tiles.append(f'<button type="button" class="feat-tile feat-more" data-goto="featured">View all {len(picks)}<br>featured positions &rarr;</button>')
+    return ('<section id="featStrip" aria-label="Featured Positions">'
+            '<div class="feat-head"><h3><span class="feat-star" aria-hidden="true">&#9733;</span> Featured Positions'
+            '<span class="sub">Hand-picked by the iConnections and Fram teams</span></h3>'
+            f'<button type="button" class="feat-all" data-goto="featured">View all {len(picks)} &rarr;</button></div>'
+            f'<div class="feat-row">{"".join(tiles)}</div></section>')
 
 
 _SIDES = None
@@ -1505,7 +1518,7 @@ def _rows_html(jobs: list[dict], fram_urls: set | None = None) -> str:
         loc = short_location(j["location"])
         loc_tag = (f'<span class="tag loc" title="{escape(j["location"])}">{_PIN_SVG}{escape(loc)}</span>' if loc else "")
         is_pick = _norm_url(j.get("url")) in (fram_urls or ())
-        pick_tag = '<span class="tag pick">&#128273; Fram selection</span>' if is_pick else ""
+        pick_tag = '<span class="tag pick">Featured</span>' if is_pick else ""
         initial = next((ch for ch in firm if ch.isalnum()), "·").upper()
         fn = j.get("function") or function_label(j.get("title", ""))
         fn_tag = f'<span class="tag fn">{escape(fn)}</span>' if fn != "Investment" else ""
@@ -1553,7 +1566,8 @@ def generate_html(jobs: list[dict]) -> None:
     functions_json = json.dumps(FUNCTIONS)
     fram     = fram_picks_for(jobs)
     rows     = _rows_html(jobs, {_norm_url(p["job"]["url"]) for p in fram})
-    fram_html = _fram_strip_html(fram)
+    fram_html = _featured_strip_html(fram)
+    featured_n = len(fram)
     chips    = _top_companies_html(stats["top_companies"])
     updated  = datetime.now().strftime("%B %d, %Y at %I:%M %p")
 
@@ -1660,7 +1674,6 @@ def generate_html(jobs: list[dict]) -> None:
   .seg {{ display: inline-flex; background: var(--purple-50); border: 1px solid #ece3f6; border-radius: 8px; padding: 3px; gap: 2px; }}
   .seg .pill {{ border-color: transparent; background: none; padding: .36rem .8rem; border-radius: 5px; }}
   .seg .pill.active {{ background: var(--white); border-color: #e2d6f2; box-shadow: 0 1px 2px rgba(37,34,54,.06); }}
-  #framBtn {{ margin-left: .3rem; }}
   .fram-key {{ font-size: .9em; margin-right: .15rem; }}
 
   .table-toolbar {{ display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .8rem;
@@ -1789,17 +1802,44 @@ def generate_html(jobs: list[dict]) -> None:
   .dir-org .dir-n {{ font-size: .7rem; color: var(--muted); white-space: nowrap; font-weight: 400; }}
   .dir-empty {{ text-align: center; padding: 2rem; color: var(--muted); }}
 
-  /* ── Fram Selections (sidebar) ── */
-  .fram-strip {{ background: linear-gradient(140deg, var(--purple-50), var(--white)); border: 1px solid var(--purple-200); border-radius: 10px; padding: 1.3rem 1.35rem; }}
-  .fram-head {{ font-family: var(--font-display); font-size: .98rem; font-weight: 700; letter-spacing: -.01em; }}
-  .fram-sub {{ display: block; font-family: var(--font-body); font-size: .76rem; color: var(--muted); font-weight: 400; margin: .25rem 0 .9rem; letter-spacing: 0; }}
-  .fram-cards {{ display: flex; flex-direction: column; gap: .6rem; }}
-  .fram-card {{ background: var(--white); border: 1px solid #ece3f6; border-radius: 8px; padding: .8rem .9rem; }}
-  .fram-title {{ font-family: var(--font-display); font-size: .86rem; font-weight: 700; color: var(--ink); line-height: 1.35; letter-spacing: -.01em; }}
-  .fram-title .fram-key {{ display: none; }}
-  .fram-title:hover {{ color: var(--purple); }}
-  .fram-firm {{ font-size: .74rem; color: var(--purple); margin: .2rem 0 .4rem; font-weight: 600; }}
-  .fram-blurb {{ font-size: .76rem; line-height: 1.5; color: var(--ink-2); }}
+  /* ── Featured Positions: highlighted first tab, tile strip under the tabs, and its own view ── */
+  .view-tab.feat {{ align-self: center; margin-bottom: .55rem; padding: .5rem .95rem; border: 0; border-radius: 999px; color: #fff; font-weight: 700;
+                    background: linear-gradient(120deg, var(--purple), #9a6ae0); box-shadow: 0 4px 14px rgba(117,69,191,.28); }}
+  .view-tab.feat:hover {{ color: #fff; background: linear-gradient(120deg, var(--purple-dk), var(--purple)); }}
+  .view-tab.feat.active {{ color: #fff; border-bottom-color: transparent; box-shadow: 0 0 0 3px var(--purple-100), 0 4px 14px rgba(117,69,191,.32); }}
+  .view-tab.feat .badge, .view-tab.feat.active .badge {{ background: rgba(255,255,255,.22); color: #fff; }}
+  .feat-star {{ color: #f5c76b; }}
+  .view-tab.feat .feat-star {{ color: #ffe3a3; }}
+  body.dir-view #featStrip, body.feat-view #featStrip, body.feat-view .panel, body.feat-view #dateToggle,
+  body.feat-view #resultLine .fchip, body.feat-view #clearAll {{ display: none !important; }}
+  #featStrip {{ margin-bottom: 1.2rem; }}
+  .feat-head {{ display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: .7rem; }}
+  .feat-head h3 {{ font-family: var(--font-display); font-size: 1rem; font-weight: 700; letter-spacing: -.01em; }}
+  .feat-head .sub {{ font-family: var(--font-body); font-size: .74rem; color: var(--muted); font-weight: 400; margin-left: .55rem; letter-spacing: 0; }}
+  .feat-all {{ background: none; border: 0; color: var(--purple); font-weight: 600; font-size: .78rem; cursor: pointer; white-space: nowrap; }}
+  .feat-all:hover {{ text-decoration: underline; }}
+  .feat-row {{ display: flex; gap: .8rem; overflow-x: auto; scroll-snap-type: x proximity; padding: .1rem .1rem .6rem; scrollbar-width: thin; }}
+  .feat-tile {{ flex: 0 0 250px; scroll-snap-align: start; display: flex; flex-direction: column; gap: .3rem; padding: 1rem 1.05rem; border-radius: 10px;
+                background: linear-gradient(160deg, var(--purple-50), var(--white) 65%); border: 1px solid var(--purple-200); color: var(--ink);
+                transition: border-color .12s, box-shadow .12s, transform .12s; }}
+  .feat-tile:hover {{ text-decoration: none; border-color: var(--purple); box-shadow: 0 8px 22px rgba(117,69,191,.14); transform: translateY(-1px); }}
+  .feat-tile .ini {{ width: 34px; height: 34px; border-radius: 8px; display: flex; align-items: center; justify-content: center; margin-bottom: .25rem;
+                     background: var(--white); border: 1px solid #e6d8f4; color: var(--purple); font-family: var(--font-display); font-weight: 700; }}
+  .feat-tile .t {{ font-family: var(--font-display); font-weight: 700; font-size: .9rem; line-height: 1.35; letter-spacing: -.01em;
+                   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }}
+  .feat-tile:hover .t {{ color: var(--purple); }}
+  .feat-tile .f {{ font-size: .78rem; color: var(--purple); font-weight: 600; }}
+  .feat-tile .l {{ display: inline-flex; gap: .25rem; align-items: center; font-size: .74rem; color: var(--muted); }}
+  .feat-tile .tags {{ display: flex; gap: .3rem; flex-wrap: wrap; margin-top: auto; padding-top: .45rem; }}
+  .feat-more {{ align-items: center; justify-content: center; text-align: center; cursor: pointer; font-family: var(--font-display); font-weight: 700;
+                font-size: .9rem; color: var(--purple); background: var(--white); border-style: dashed; }}
+  #featuredIntro {{ background: linear-gradient(140deg, var(--purple-50), var(--white) 70%); border: 1px solid var(--purple-200); border-radius: 10px;
+                    padding: 1.4rem 1.5rem; }}
+  #featuredIntro[hidden] {{ display: none; }}
+  #featuredIntro h2 {{ font-family: var(--font-display); font-size: 1.2rem; font-weight: 700; letter-spacing: -.02em; margin: .45rem 0 .4rem; }}
+  #featuredIntro p {{ color: var(--ink-2); font-size: .9rem; line-height: 1.6; max-width: 680px; }}
+  #featuredIntro .eyebrow {{ color: var(--purple); }}
+  #featuredIntro .empty {{ margin-top: .7rem; color: var(--muted); font-size: .84rem; }}
 
   /* ── Top hiring organizations (sidebar) ── */
   .companies-wrap {{ display: flex; flex-direction: column; }}
@@ -1817,12 +1857,10 @@ def generate_html(jobs: list[dict]) -> None:
   @media (max-width: 1080px) {{
     .layout {{ grid-template-columns: minmax(0, 1fr); }}
     .side {{ display: contents; }}
-    .side .fram-strip {{ order: -1; }}
     .layout > .board {{ order: 0; }}
     .side .side-card {{ order: 1; }}
     .hero {{ grid-template-columns: minmax(0, 1fr); }}
     .hero-side {{ border-left: 0; border-top: 1px solid rgba(255,255,255,.16); padding: 1.2rem 0 0; }}
-    .fram-cards {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }}
   }}
   @media (max-width: 640px) {{
     header {{ padding: 0 1rem; }}
@@ -1837,6 +1875,9 @@ def generate_html(jobs: list[dict]) -> None:
     .ask {{ padding: 0 1rem 1rem; }}
     .ask-box {{ flex-wrap: wrap; padding: .4rem .4rem .4rem .85rem; }}
     #searchBox {{ font-size: 16px; }}
+    .feat-tile {{ flex-basis: 78%; }}
+    .feat-head .sub {{ display: block; margin: .2rem 0 0; }}
+    .view-tabs {{ gap: 1rem; flex-wrap: wrap; }}
     .ask-go {{ width: 100%; }}
     #dateToggle {{ margin-left: 0; }}
     #jobsTable thead {{ position: static; margin-bottom: .6rem; }}
@@ -1902,9 +1943,17 @@ document.getElementById("gate-btn").addEventListener("click", openBoard);
     <!-- Jobs list / Organization directory (same filters drive both views) -->
     <section class="board table-section">
       <div class="view-tabs" role="tablist">
+        <button type="button" class="view-tab feat" id="tabFeat" data-view="featured" role="tab" aria-selected="false"><span class="feat-star" aria-hidden="true">&#9733;</span> Featured Positions <span class="badge">{featured_n}</span></button>
         <button type="button" class="view-tab active" id="tabJobs" data-view="jobs" role="tab" aria-selected="true">Jobs <span class="badge" id="tabJobsN"></span></button>
         <button type="button" class="view-tab" id="tabDir" data-view="dir" role="tab" aria-selected="false">Organization Directory <span class="badge" id="tabDirN"></span></button>
       </div>
+      <section id="featuredIntro" hidden>
+        <div class="eyebrow">Featured Positions</div>
+        <h2>Hand-picked standout roles</h2>
+        <p>A short list of standout roles, hand-picked by the iConnections and Fram teams, from among the most compelling openings in alternative investments.</p>
+        {'' if featured_n else '<p class="empty">No featured positions are listed right now. Check back soon.</p>'}
+      </section>
+      {fram_html}
       <div class="panel">
         <div class="pill-row" id="sectorPills"></div>
         <div class="pill-row mid" id="fnPills"></div>
@@ -1962,7 +2011,6 @@ document.getElementById("gate-btn").addEventListener("click", openBoard);
     </section>
 
     <aside class="side">
-      {fram_html}
       <div class="side-card">
         <h3>Top hiring organizations</h3>
         <div class="sub">Click a firm to see its open roles.</div>
@@ -2005,7 +2053,7 @@ const sectorSel = new Set();   // empty = All; otherwise any of the core sector 
 const FUNCTIONS = {functions_json};
 const fnSel = new Set();       // empty = All; otherwise any of FUNCTIONS (multi-select)
 const sideSel = new Set();     // empty = All; "LP" and/or "GP" (multi-select)
-let framOnly = false;          // true = only the Fram Selections roles
+let framOnly = false;          // true = only Featured Positions (set by the Ask box; the Featured tab is its own view)
 let newRange = 0;      // 0 = all jobs, 7, or 30
 // Ask box state: keyword groups (each group = alternatives; every group must match, or any group when textAny),
 // and exact sectors outside the five core pills (Pension / Retirement, Hedge Fund …)
@@ -2081,12 +2129,6 @@ function buildPills() {{
     }});
     dp.querySelector(".seg").appendChild(b);
   }});
-  if (tableBody.querySelector('tr[data-fram="1"]')) {{
-    const fb = document.createElement("button"); fb.type = "button"; fb.className = "pill"; fb.id = "framBtn";
-    fb.innerHTML = '<span class="fram-key">🔑</span> Fram Selections';
-    fb.addEventListener("click", () => {{ framOnly = !framOnly; filterTable(); }});
-    dp.appendChild(fb);
-  }}
 }}
 
 function updatePills(rows) {{
@@ -2104,7 +2146,6 @@ function updatePills(rows) {{
     b.classList.toggle("active", b.dataset.v === "" ? fnSel.size === 0 : fnSel.has(b.dataset.v));
     b.querySelector(".n").textContent = byFn[b.dataset.v] || 0;
   }});
-  const fbn = document.getElementById("framBtn"); if (fbn) fbn.classList.toggle("active", framOnly);
   document.querySelectorAll("#sidePills .pill[data-v]").forEach(b => {{
     b.classList.toggle("active", b.dataset.v === "" ? sideSel.size === 0 : sideSel.has(b.dataset.v));
     b.querySelector(".n").textContent = bySide[b.dataset.v] || 0;
@@ -2201,7 +2242,7 @@ function renderChips(visible) {{
   sectorSel.forEach(v => chips.push([v, () => sectorSel.delete(v)]));
   fnSel.forEach(v => chips.push([v, () => fnSel.delete(v)]));
   sideSel.forEach(v => chips.push([v === "LP" ? "Allocator / LP" : "Direct / GP", () => sideSel.delete(v)]));
-  if (framOnly) chips.push(["Fram Selections", () => {{ framOnly = false; }}]);
+  if (framOnly) chips.push(["Featured Positions", () => {{ framOnly = false; }}]);
   if (newRange) chips.push(["New jobs: past " + newRange + " days", () => window.setNewRange(0)]);
   FILTERS.forEach(f => selected[f.key].forEach(v => chips.push([v, () => f._remove(v)])));
   nlTypes.forEach(v => chips.push([v, () => nlTypes.delete(v)]));
@@ -2209,9 +2250,10 @@ function renderChips(visible) {{
   resultLine.innerHTML = "";
   const c = document.createElement("span"); c.className = "count";
   const first = (page - 1) * PAGE_SIZE + 1, last = Math.min(page * PAGE_SIZE, visible);
+  const noun = view === "featured" ? (visible === 1 ? " featured position" : " featured positions") : (visible === 1 ? " role" : " roles");
   c.textContent = view === "dir" ? "Showing " + dirOrgs + (dirOrgs === 1 ? " organization" : " organizations") + " · " + visible + (visible === 1 ? " role" : " roles")
-                : visible > PAGE_SIZE ? "Showing " + first + "–" + last + " of " + visible + " roles"
-                                      : "Showing " + visible + (visible === 1 ? " role" : " roles");
+                : visible > PAGE_SIZE ? "Showing " + first + "–" + last + " of " + visible + noun
+                                      : "Showing " + visible + noun;
   resultLine.appendChild(c);
   chips.forEach(([label, remove]) => {{
     const el = document.createElement("span"); el.className = "fchip"; el.appendChild(document.createTextNode(label));
@@ -2232,7 +2274,8 @@ const pager = document.getElementById("pager");
 
 function renderPage(scroll) {{
   const rows = Array.from(tableBody.rows).filter(r => r.dataset.company !== undefined);
-  const matched = rows.filter(r => r._match);
+  // Featured Positions view: every featured role, whatever the Jobs filters are
+  const matched = view === "featured" ? rows.filter(r => r.dataset.fram === "1") : rows.filter(r => r._match);
   const pages = Math.max(1, Math.ceil(matched.length / PAGE_SIZE));
   page = Math.min(Math.max(1, page), pages);
   const start = (page - 1) * PAGE_SIZE, end = start + PAGE_SIZE;
@@ -2240,7 +2283,7 @@ function renderPage(scroll) {{
   matched.slice(start, end).forEach(r => {{ r.style.display = ""; }});
   renderChips(matched.length);
   renderPager(pages);
-  if (scroll) document.querySelector(".table-toolbar").scrollIntoView({{ behavior: "smooth", block: "start" }});
+  if (scroll) document.querySelector(view === "featured" ? ".view-tabs" : ".table-toolbar").scrollIntoView({{ behavior: "smooth", block: "start" }});
 }}
 
 function renderPager(pages) {{
@@ -2343,20 +2386,26 @@ function showOrg(name) {{
 function setView(v) {{
   view = v;
   document.body.classList.toggle("dir-view", v === "dir");
+  document.body.classList.toggle("feat-view", v === "featured");
   directory.hidden = v !== "dir";
+  document.getElementById("featuredIntro").hidden = v !== "featured";
   document.querySelectorAll(".view-tab").forEach(t => {{
     const on = t.dataset.view === v; t.classList.toggle("active", on); t.setAttribute("aria-selected", on);
   }});
   document.getElementById("viewTitle").textContent = v === "dir" ? "Organization Directory" : "All Roles";
-  try {{ history.replaceState(null, "", v === "dir" ? "#directory" : location.pathname + location.search); }} catch (e) {{}}
+  try {{ history.replaceState(null, "", v === "dir" ? "#directory" : v === "featured" ? "#featured" : location.pathname + location.search); }} catch (e) {{}}
   filterTable();
 }}
 document.querySelectorAll(".view-tab").forEach(t => t.addEventListener("click", () => setView(t.dataset.view)));
+// "View all" in the Featured Positions strip opens the Featured tab
+document.querySelectorAll("[data-goto='featured']").forEach(b => b.addEventListener("click", () => {{
+  setView("featured"); document.querySelector(".view-tabs").scrollIntoView({{ behavior: "smooth", block: "start" }});
+}}));
 // Sidebar "Top hiring organizations": same as clicking the name in the directory
 document.querySelectorAll(".company-chip[data-firm]").forEach(b => b.addEventListener("click", () => showOrg(b.dataset.firm)));
 
 // ── Ask box: plain-English search. A sentence becomes the board's own filters (shown as removable chips) plus keywords.
-//    Runs entirely in the page: sectors / institution types, seniority, cities, firm names, LP / GP, recency, Fram picks;
+//    Runs entirely in the page: sectors / institution types, seniority, cities, firm names, LP / GP, recency, Featured Positions;
 //    leftover words must all appear in the role (title, firm, location, tags). Nothing is sent anywhere. ──
 const askReply = document.getElementById("askReply");
 const askForm = document.getElementById("askForm");
@@ -2394,7 +2443,8 @@ const ASK_SIDE = {{ "lp": "LP", "lps": "LP", "allocator": "LP", "allocators": "L
   "gp": "GP", "gps": "GP", "general partner": "GP", "general partners": "GP", "direct investing": "GP", "fund manager": "GP", "fund managers": "GP" }};
 const ASK_NEW = {{ "new": 7, "newest": 7, "latest": 7, "recent": 7, "recently posted": 7, "just posted": 7, "this week": 7, "past week": 7, "last week": 7,
   "last 7 days": 7, "past 7 days": 7, "today": 7, "yesterday": 7, "this month": 30, "past month": 30, "last month": 30, "last 30 days": 30, "past 30 days": 30 }};
-const ASK_FRAM = ["fram picks", "fram pick", "fram selections", "fram selection", "fram", "curated", "hand-picked", "handpicked", "hand picked"];
+const ASK_FRAM = ["featured positions", "featured position", "featured roles", "featured jobs", "featured", "fram picks", "fram pick", "fram selections", "fram selection",
+  "fram", "curated", "hand-picked", "handpicked", "hand picked", "standout", "standout roles"];
 const ASK_METRO_EXTRA = {{ "New York": ["nyc", "ny", "manhattan", "new york city", "brooklyn"],
   "San Francisco Bay Area": ["san francisco", "sf", "bay area", "silicon valley", "palo alto", "menlo park", "san jose"],
   "Los Angeles": ["la", "l.a.", "santa monica", "socal"], "Washington, DC": ["washington", "dc", "d.c.", "washington dc"],
@@ -2558,7 +2608,7 @@ function showReply(text, p, picked, relaxed) {{
   if (picked.metros.length) parts.push(picked.metros.length > 3 ? picked.metros.length + " locations" : picked.metros.join(" / "));
   p.side.forEach(v => parts.push(v === "LP" ? "Allocator / LP" : "Direct / GP"));
   if (p.newRange) parts.push("posted in the past " + p.newRange + " days");
-  if (p.fram) parts.push("Fram Selections");
+  if (p.fram) parts.push("Featured Positions");
   if (textTerms.length) parts.push("“" + textLabel + "”");
   const dropped = (relaxed || "").startsWith("dropped:") ? relaxed.slice(8) : "";
   askReply.innerHTML = "";
@@ -2612,7 +2662,7 @@ Array.from(tableBody.rows).forEach(r => {{
   const star = document.createElement("span"); star.className = "row-star"; star.textContent = "★"; star.title = "Posted in the past 30 days";
   r.cells[0].insertBefore(star, r.cells[0].firstChild);
 }});
-if (location.hash === "#directory") setView("dir"); else filterTable();
+if (location.hash === "#directory") setView("dir"); else if (location.hash === "#featured") setView("featured"); else filterTable();
 
 // ── Column sort ──
 let sortCol = -1, sortAsc = true;
@@ -2675,9 +2725,10 @@ def generate_admin_html(jobs: list[dict]) -> None:
         )
         date_added = escape(j.get("date_added") or "")
         pick_blurb = fram_map.get(_norm_url(j["url"]))
+        # Featured Positions: one tick box; an existing internal note in the file is carried along on save
         pick_cells = (
-            f'<td><input type="checkbox" class="pick-cb" data-url="{url}"{" checked" if pick_blurb is not None else ""}></td>'
-            f'<td><input type="text" class="pick-blurb" maxlength="240" placeholder="Why this role merits attention" value="{escape(pick_blurb or "")}"></td>'
+            f'<td style="text-align:center;"><input type="checkbox" class="pick-cb" data-url="{url}" data-note="{escape(pick_blurb or "")}"'
+            f'{" checked" if pick_blurb is not None else ""} aria-label="Featured position"></td>'
         )
         rows.append(
             f'<tr{row_style}>'
@@ -2922,7 +2973,7 @@ def generate_admin_html(jobs: list[dict]) -> None:
     <button id="refreshBtn" onclick="triggerRefresh()" style="padding:.45rem 1.2rem;background:var(--navy);color:#fff;border:none;font-family:var(--font-body);font-size:.82rem;font-weight:500;cursor:pointer;letter-spacing:.04em;white-space:nowrap;">
       ↻ Refresh Jobs
     </button>
-    <button id="savePicksBtn" onclick="savePicks()" style="padding:.45rem 1.2rem;background:#7c3aed;color:#fff;border:none;font-family:var(--font-body);font-size:.82rem;font-weight:500;cursor:pointer;white-space:nowrap;">🔑 Save picks</button>
+    <button id="savePicksBtn" onclick="savePicks()" style="padding:.45rem 1.2rem;background:#7c3aed;color:#fff;border:none;font-family:var(--font-body);font-size:.82rem;font-weight:500;cursor:pointer;white-space:nowrap;">&#9733; Save featured</button>
     <span id="pickCount" style="font-size:.78rem;color:var(--muted);"></span>
     <span id="refreshStatus" style="font-size:.78rem;color:var(--muted);"></span>
   </div>
@@ -2939,8 +2990,7 @@ def generate_admin_html(jobs: list[dict]) -> None:
           <th data-col="5">Type</th>
           <th data-col="6">Source</th>
           <th>Action</th>
-          <th title="Show on the public Fram Selections strip (max 5)">Fram pick</th>
-          <th>Why this role (shown publicly)</th>
+          <th title="Show in Featured Positions on the public board (no limit)">Featured</th>
         </tr>
       </thead>
       <tbody id="adminBody">
@@ -3066,43 +3116,39 @@ async function hideJob(btn) {{
   );
 }}
 
-// ── Fram Selections: tick a role, add a blurb, Save picks (max 5, shown in file order; new picks go to the end) ──
-const FRAM_MAX = 5, FRAM_ORDER = {fram_order};
+// ── Featured Positions: tick roles, then Save featured (no limit; shown in file order, new ones at the end) ──
+const FRAM_ORDER = {fram_order};
 const FRAM_FILE = "data/fram_selections.csv";
 function _pickRows() {{ return Array.from(document.querySelectorAll("#adminBody tr")).filter(r => r.querySelector(".pick-cb")); }}
 function updatePickCount() {{
   const n = _pickRows().filter(r => r.querySelector(".pick-cb").checked).length;
-  document.getElementById("pickCount").textContent = n + " of " + FRAM_MAX + " picked";
+  document.getElementById("pickCount").textContent = n + " featured";
 }}
 document.addEventListener("change", e => {{
-  if (!e.target.classList || !e.target.classList.contains("pick-cb")) return;
-  const n = _pickRows().filter(r => r.querySelector(".pick-cb").checked).length;
-  if (n > FRAM_MAX) {{ e.target.checked = false; showToast("Max " + FRAM_MAX + " picks: untick one first.", "#b91c1c"); }}
-  updatePickCount();
+  if (e.target.classList && e.target.classList.contains("pick-cb")) updatePickCount();
 }});
 updatePickCount();
 const _csvq = v => '"' + String(v).replace(/\s+/g, " ").trim().replace(/"/g, '""') + '"';
 async function savePicks() {{
   const picked = _pickRows().filter(r => r.querySelector(".pick-cb").checked)
-    .map(r => ({{ url: r.querySelector(".pick-cb").dataset.url, blurb: r.querySelector(".pick-blurb").value.trim() }}));
-  if (picked.some(p => !p.blurb)) {{ showToast("Every pick needs a short 'why this role' note.", "#b91c1c"); return; }}
+    .map(r => ({{ url: r.querySelector(".pick-cb").dataset.url, note: r.querySelector(".pick-cb").dataset.note || "" }}));
   const byUrl = Object.fromEntries(picked.map(p => [p.url.toLowerCase().replace(/\/+$/, ""), p]));
   const norm = u => u.toLowerCase().replace(/\/+$/, "");
   const ordered = [];
   FRAM_ORDER.forEach(u => {{ const p = byUrl[norm(u)]; if (p && !ordered.includes(p)) ordered.push(p); }});
   picked.forEach(p => {{ if (!ordered.includes(p)) ordered.push(p); }});
-  const text = "url,comment\\n" + ordered.map(p => _csvq(p.url) + "," + _csvq(p.blurb)).join("\\n") + (ordered.length ? "\\n" : "");
+  const text = "url,comment\\n" + ordered.map(p => _csvq(p.url) + "," + _csvq(p.note)).join("\\n") + (ordered.length ? "\\n" : "");
   const btn = document.getElementById("savePicksBtn"); btn.disabled = true;
   const g = await fetch(`https://api.github.com/repos/${{REPO}}/contents/${{FRAM_FILE}}`, {{ headers: ghHeaders() }});
   const sha = g.ok ? (await g.json()).sha : null;
-  const body = {{ message: "Update Fram Selections", content: btoa(unescape(encodeURIComponent(text))), branch: "main" }};
+  const body = {{ message: "Update Featured Positions", content: btoa(unescape(encodeURIComponent(text))), branch: "main" }};
   if (sha) body.sha = sha;
   const r = await fetch(`https://api.github.com/repos/${{REPO}}/contents/${{FRAM_FILE}}`, {{ method: "PUT", headers: ghHeaders(), body: JSON.stringify(body) }});
   btn.disabled = false;
-  if (!r.ok) {{ showToast("Could not save picks — check your token.", "#b91c1c"); return; }}
+  if (!r.ok) {{ showToast("Could not save featured positions — check your token.", "#b91c1c"); return; }}
   FRAM_ORDER.length = 0; ordered.forEach(p => FRAM_ORDER.push(p.url));
   const triggered = await triggerWorkflow();
-  showToast(triggered ? "✓ Picks saved — dashboard refreshing (~2 min)" : "✓ Picks saved (refresh failed — try the Refresh button)", "#166534");
+  showToast(triggered ? "✓ Featured positions saved — dashboard refreshing (~2 min)" : "✓ Featured positions saved (refresh failed — try the Refresh button)", "#166534");
 }}
 
 // ── Column sort ──
