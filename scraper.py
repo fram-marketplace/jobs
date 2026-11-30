@@ -2685,16 +2685,17 @@ def overview_stats(jobs: list[dict], today=None) -> dict:
 
 
 def _bars_html(title: str, rows: list[tuple], total: int) -> str:
-    """Ranked horizontal bars, one hue; the count and share are written beside each bar (no legend needed)."""
-    top = max((n for _, n in rows), default=0) or 1
+    """Ranked horizontal bars, one hue; each bar's length is its share of all roles (a full track = 100%),
+    with the count and share written beside it (no legend needed)."""
     pct = lambda n: (f"{n / total * 100:.0f}%" if n / total >= .005 else "<1%") if total and n else "0%"
     items = "".join(
         f'<li title="{escape(label)}: {n} roles ({pct(n)})">'
         f'<span class="bl">{escape(label)}</span>'
-        f'<span class="bt"><span class="bf" style="width:{n / top * 100:.1f}%"></span></span>'
+        f'<span class="bt"><span class="bf" style="width:{(n / total * 100 if total else 0):.1f}%"></span></span>'
         f'<span class="bv">{n}<small>{pct(n)}</small></span></li>'
         for label, n in rows)
-    return f'<section class="card"><h2>{escape(title)}</h2><ul class="bars">{items}</ul></section>'
+    return (f'<section class="card"><h2>{escape(title)}</h2><ul class="bars">{items}</ul>'
+            '<div class="scale" aria-hidden="true"><span>0%</span><span>50%</span><span>100% of roles</span></div></section>')
 
 
 def generate_overview_html(jobs: list[dict]) -> None:
@@ -2731,7 +2732,7 @@ def generate_overview_html(jobs: list[dict]) -> None:
   .hi .back:hover {{ background: rgba(255,255,255,.08); }}
   main {{ max-width: 1200px; margin: 0 auto; padding: 2rem 2.4rem 3rem; }}
   .eyebrow {{ font-size: .68rem; font-weight: 700; letter-spacing: .17em; text-transform: uppercase; color: var(--purple); }}
-  h1 {{ font-family: var(--font-display); font-size: 1.7rem; font-weight: 700; letter-spacing: -.03em; margin: .4rem 0 .3rem; }}
+  h1 {{ font-family: var(--font-display); font-size: 1.7rem; font-weight: 700; letter-spacing: -.03em; margin: 0 0 .3rem; }}
   .lede {{ color: var(--ink-2); max-width: 720px; line-height: 1.55; }}
   .tiles {{ display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .9rem; margin: 1.5rem 0 1.1rem; }}
   .tile {{ background: var(--white); border: 1px solid var(--line); border-radius: 10px; padding: 1.1rem 1.2rem; }}
@@ -2749,6 +2750,10 @@ def generate_overview_html(jobs: list[dict]) -> None:
   .bars li:hover .bf {{ background: #5e349f; }}
   .bv {{ text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }}
   .bv small {{ color: var(--muted); font-weight: 400; margin-left: .35rem; }}
+  .scale {{ display: grid; grid-template-columns: minmax(0, 14rem) minmax(0, 1fr) 4.4rem; gap: .7rem; margin-top: .55rem; font-size: .66rem; color: var(--muted); }}
+  .scale span:nth-child(1) {{ grid-column: 2; grid-row: 1; justify-self: start; }}
+  .scale span:nth-child(2) {{ grid-column: 2; grid-row: 1; justify-self: center; }}
+  .scale span:nth-child(3) {{ grid-column: 2; grid-row: 1; justify-self: end; }}
   .orgs {{ margin-top: .9rem; }}
   .orgs .cols {{ columns: 3 260px; column-gap: 1.6rem; }}
   .og {{ break-inside: avoid; margin-bottom: 1rem; }}
@@ -2760,7 +2765,7 @@ def generate_overview_html(jobs: list[dict]) -> None:
   .og li b {{ font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }}
   footer {{ margin-top: 1.6rem; color: var(--muted); font-size: .72rem; }}
   @media (max-width: 960px) {{ .tiles {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }} .grid3 {{ grid-template-columns: minmax(0, 1fr); }} }}
-  @media (max-width: 560px) {{ header {{ padding: 0 1rem; }} main {{ padding: 1.3rem 1rem 2rem; }} .bars li {{ grid-template-columns: minmax(0, 8.5rem) minmax(0, 1fr) 4rem; }}
+  @media (max-width: 560px) {{ header {{ padding: 0 1rem; }} main {{ padding: 1.3rem 1rem 2rem; }} .bars li, .scale {{ grid-template-columns: minmax(0, 8.5rem) minmax(0, 1fr) 4rem; }}
                                .tile .v {{ font-size: 1.5rem; }} }}
 </style>
 </head>
@@ -2772,9 +2777,8 @@ def generate_overview_html(jobs: list[dict]) -> None:
   <a class="back" href="dashboard.html">&larr; Back to jobs</a>
 </div></header>
 <main>
-  <div class="eyebrow">iConnections &times; Fram &middot; Dashboard</div>
-  <h1>Where the roles come from</h1>
-  <p class="lede">A snapshot of the alternative investment job board: the organizations it tracks and the open roles it currently shows, as of {updated}.</p>
+  <h1>Alternative Investment Jobs Dashboard</h1>
+  <p class="lede">Organization and open role statistics, as of {updated}.</p>
   <div class="tiles">{tiles}</div>
   <div class="grid3">
     {_bars_html("Roles by sector", st["sectors"], st["roles"])}
