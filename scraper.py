@@ -1611,14 +1611,14 @@ def generate_html(jobs: list[dict]) -> None:
 
   /* ── Top bar ── */
   header {{ background: var(--deep); color: #fff; padding: 0 2.4rem; border-bottom: 1px solid #2c2140; }}
-  .header-inner {{ max-width: 1360px; margin: 0 auto; height: 64px; display: flex; align-items: center; gap: 1.2rem; }}
+  .header-inner {{ max-width: 1560px; margin: 0 auto; height: 64px; display: flex; align-items: center; gap: 1.2rem; }}
   .header-inner .logo-fram {{ height: 22px; display: block; }}
   .header-inner .divider {{ width: 1px; height: 20px; background: rgba(255,255,255,.22); }}
   .header-inner .logo-ic {{ height: 19px; display: block; }}
   .header-inner .crumb {{ margin-left: auto; font-size: .72rem; letter-spacing: .16em; text-transform: uppercase; color: rgba(255,255,255,.62); font-weight: 600;
                           border: 1px solid rgba(255,255,255,.18); border-radius: 999px; padding: .38rem .8rem; }}
 
-  .page {{ max-width: 1360px; margin: 0 auto; padding: 1.9rem 2.4rem 3rem; }}
+  .page {{ max-width: 1560px; margin: 0 auto; padding: 1.9rem 2.4rem 3rem; }}
 
   /* ── Hero ── */
   .hero {{ position: relative; overflow: hidden; border-radius: 14px; color: #fff; padding: 2.1rem 2.2rem;
@@ -1639,7 +1639,7 @@ def generate_html(jobs: list[dict]) -> None:
   .hero-side p {{ font-size: .8rem; line-height: 1.6; color: rgba(255,255,255,.72); }}
 
   /* ── Board + sidebar ── */
-  .layout {{ display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 1.75rem; margin-top: 1.75rem; align-items: start; }}
+  .layout {{ display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 1.6rem; margin-top: 1.75rem; align-items: start; }}
   .board {{ min-width: 0; }}
   .side {{ display: flex; flex-direction: column; gap: 1rem; position: sticky; top: 1rem; }}
   .side-card {{ background: var(--white); border: 1px solid var(--line); border-radius: 10px; padding: 1.3rem 1.35rem; }}
@@ -1658,17 +1658,19 @@ def generate_html(jobs: list[dict]) -> None:
 
   /* ── Filter panel ── */
   .panel {{ background: var(--white); border: 1px solid var(--line); border-radius: 10px; }}
-  .pill-row {{ display: flex; gap: .45rem; flex-wrap: wrap; align-items: center; padding: 1rem 1.2rem .15rem; }}
+  .pill-row {{ display: flex; gap: .4rem; flex-wrap: nowrap; align-items: center; padding: 1rem 1.2rem .15rem; overflow-x: auto; scrollbar-width: none; }}
+  .pill-row::-webkit-scrollbar {{ display: none; }}
+  .pill-row > * {{ flex-shrink: 0; }}
   .pill-row.mid {{ padding-top: .6rem; }}
   .pill-row.second {{ padding-top: .6rem; padding-bottom: 1rem; }}
   .pill-label {{ font-size: .64rem; text-transform: uppercase; letter-spacing: .16em; color: var(--muted); font-weight: 700; width: 4.2rem; flex-shrink: 0; }}
-  .pill {{ padding: .42rem .85rem; border: 1px solid var(--line); background: var(--white); color: var(--ink-2); font-size: .78rem; font-weight: 500;
+  .pill {{ padding: .42rem .72rem; border: 1px solid var(--line); background: var(--white); color: var(--ink-2); font-size: .78rem; font-weight: 500; white-space: nowrap;
            cursor: pointer; border-radius: 7px; transition: border-color .12s, background .12s; }}
   .pill:hover {{ border-color: #cdbfe3; color: var(--ink); }}
   .pill.active {{ background: var(--purple-100); color: var(--purple); border-color: #d6c4f0; font-weight: 700; }}
   .pill .n {{ opacity: .65; margin-left: .25rem; font-size: .7rem; font-weight: 500; }}
   .seg {{ display: inline-flex; background: var(--purple-50); border: 1px solid #ece3f6; border-radius: 8px; padding: 3px; gap: 2px; }}
-  .seg .pill {{ border-color: transparent; background: none; padding: .36rem .8rem; border-radius: 5px; }}
+  .seg .pill {{ border-color: transparent; background: none; padding: .36rem .75rem; border-radius: 5px; }}
   .seg .pill.active {{ background: var(--white); border-color: #e2d6f2; box-shadow: 0 1px 2px rgba(37,34,54,.06); }}
   .fram-key {{ font-size: .9em; margin-right: .15rem; }}
 
@@ -1847,11 +1849,13 @@ def generate_html(jobs: list[dict]) -> None:
             padding-top: 1.3rem; border-top: 1px solid var(--line); }}
   footer .legend {{ display: inline-flex; align-items: center; gap: .35rem; }}
 
-  @media (max-width: 1080px) {{
+  @media (max-width: 1400px) {{
     .layout {{ grid-template-columns: minmax(0, 1fr); }}
     .side {{ display: contents; }}
     .layout > .board {{ order: 0; }}
     .side .side-card {{ order: 1; }}
+  }}
+  @media (max-width: 1080px) {{
     .hero {{ grid-template-columns: minmax(0, 1fr); }}
     .hero-side {{ border-left: 0; border-top: 1px solid rgba(255,255,255,.16); padding: 1.2rem 0 0; }}
   }}
@@ -1864,7 +1868,7 @@ def generate_html(jobs: list[dict]) -> None:
     .hero-stats b {{ font-size: 1.2rem; }}
     .hero-side p {{ display: none; }}
     .hero-side img {{ margin-bottom: 0; height: 28px; }}
-    .pill-label {{ width: 100%; }}
+    .pill-row {{ padding-left: 1rem; padding-right: 1rem; }}
     .ask {{ padding: 0 1rem 1rem; }}
     .ask-box {{ flex-wrap: wrap; padding: .4rem .4rem .4rem .85rem; }}
     #searchBox {{ font-size: 16px; }}
