@@ -16,17 +16,22 @@ with open(tmp / "fram_selections.csv", "w", newline="", encoding="utf-8") as f:
 S.__file__ = str(tmp.parent / "scraper.py")          # load_fram_picks reads data/ next to scraper.py
 loaded = S.load_fram_picks()
 assert [u for u, _ in loaded][:2] == ["https://x.com/3", "https://x.com/1/"], loaded
-assert not any(u.endswith("/5") for u, _ in loaded), "no blurb -> ignored"
+assert any(u.endswith("/5") for u, _ in loaded), "the note is optional now: a pick with no note still counts"
 assert sum(1 for u, _ in loaded if u.lower().rstrip("/") == "https://x.com/3") == 1, "duplicates keep first"
 got = S.fram_picks_for(jobs)
-assert [p["job"]["title"] for p in got] == ["Role 3", "Role 1", "Role 0", "Role 2", "Role 4"], got   # file order, missing dropped, capped at 5
-assert got[0]["blurb"] == 'Why three, with a comma, and "quotes"'
-# a hidden role is not in the public jobs list, so it drops off and the next pick moves up
+# file order, gone role dropped, no limit
+assert [p["job"]["title"] for p in got] == ["Role 3", "Role 1", "Role 5", "Role 0", "Role 2", "Role 4", "Role 6"], got
+# a hidden role is not in the public jobs list, so it drops off
 got2 = S.fram_picks_for([j for j in jobs if j["title"] != "Role 1"])
-assert [p["job"]["title"] for p in got2] == ["Role 3", "Role 0", "Role 2", "Role 4", "Role 6"], got2
-html = S._fram_strip_html(got)
-assert "Fram Selections" in html and "Role 3" in html and "&quot;quotes&quot;" in html, html
-assert S._fram_strip_html([]) == ""
+assert "Role 1" not in [p["job"]["title"] for p in got2] and len(got2) == 6, got2
+# Featured Positions strip: up to FEATURED_PREVIEW tiles, then "View all"; notes are internal, not shown
+html = S._featured_strip_html(got)
+assert "Featured Positions" in html and "Role 3" in html and "View all 7" in html and "quotes" not in html, html
+assert html.count('class="feat-tile"') == min(len(got), S.FEATURED_PREVIEW) and "feat-more" not in html
+many = [{"job": job(i), "blurb": ""} for i in range(S.FEATURED_PREVIEW + 3)]
+h2 = S._featured_strip_html(many)
+assert h2.count('class="feat-tile"') == S.FEATURED_PREVIEW and "feat-more" in h2 and f"View all {S.FEATURED_PREVIEW + 3}" in h2
+assert S._featured_strip_html([]) == ""
 rows = S._rows_html(jobs, {S._norm_url(p["job"]["url"]) for p in got})
-assert rows.count('data-fram="1"') == 5 and rows.count('data-fram="0"') == 3
+assert rows.count('data-fram="1"') == 7 and rows.count('data-fram="0"') == 1 and 'class="tag pick">Featured' in rows
 print("test_fram OK")
