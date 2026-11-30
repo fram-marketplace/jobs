@@ -1410,14 +1410,12 @@ def _featured_strip_html(picks: list[dict]) -> str:
     for p in picks[:FEATURED_PREVIEW]:
         j = p["job"]
         firm = j.get("firm") or j["company"]
-        initial = next((ch for ch in firm if ch.isalnum()), "·").upper()
         fn = j.get("function") or function_label(j.get("title", ""))
         tags = "".join(f'<span class="tag">{escape(t)}</span>' for t in (j.get("org_sector") if j.get("org_sector") not in ("", None, "Not classified") else "",
                                                                          fn if fn != "Investment" else "") if t)
         loc = short_location(j.get("location", ""))
         tiles.append(
             f'<a class="feat-tile" href="{escape(j["url"])}" target="_blank" rel="noopener">'
-            f'<span class="ini" aria-hidden="true">{escape(initial)}</span>'
             f'<span class="t">{escape(j["title"])}</span><span class="f">{escape(firm)}</span>'
             + (f'<span class="l">{_PIN_SVG}{escape(loc)}</span>' if loc else "")
             + f'<span class="tags">{tags}</span></a>')
@@ -1519,13 +1517,11 @@ def _rows_html(jobs: list[dict], fram_urls: set | None = None) -> str:
         loc_tag = (f'<span class="tag loc" title="{escape(j["location"])}">{_PIN_SVG}{escape(loc)}</span>' if loc else "")
         is_pick = _norm_url(j.get("url")) in (fram_urls or ())
         pick_tag = '<span class="tag pick">Featured</span>' if is_pick else ""
-        initial = next((ch for ch in firm if ch.isalnum()), "·").upper()
         fn = j.get("function") or function_label(j.get("title", ""))
         fn_tag = f'<span class="tag fn">{escape(fn)}</span>' if fn != "Investment" else ""
         rows.append(
             f'<tr class="age-{age_class}" data-company="{escape(firm)}" data-metro="{escape(j.get("metro") or "")}" '
-            f'data-seniority="{escape(senior)}" data-sector="{escape(sector)}" data-function="{escape(fn)}" data-side="{side_for(j)}" data-date="{escape(raw_date)}" data-fram="{1 if is_pick else 0}" '
-            f'data-initial="{escape(initial)}">'
+            f'data-seniority="{escape(senior)}" data-sector="{escape(sector)}" data-function="{escape(fn)}" data-side="{side_for(j)}" data-date="{escape(raw_date)}" data-fram="{1 if is_pick else 0}">'
             f'<td data-sort="{escape(j["title"])}">{title_cell}</td>'
             f'<td>{escape(firm)}</td>'
             f'<td data-sort="{escape(loc)}">{loc_tag}{pick_tag}{fn_tag}{tags}</td>'
@@ -1753,12 +1749,10 @@ def generate_html(jobs: list[dict]) -> None:
   #jobsTable.hide-date th[data-col="3"] {{ display: none; }}
 
   #jobsTable #tableBody {{ display: flex; flex-direction: column; gap: .7rem; }}
-  #tableBody tr {{ display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; grid-template-areas: "logo title date" "logo firm date" "logo tags tags";
+  #tableBody tr {{ display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title date" "firm date" "tags tags";
                    column-gap: 1rem; row-gap: .1rem; align-items: start; background: var(--white); border: 1px solid var(--line); border-radius: 10px;
                    padding: 1.15rem 1.3rem 1.1rem; transition: border-color .12s, box-shadow .12s; }}
   #tableBody tr:hover {{ border-color: #d9cbee; box-shadow: 0 6px 20px rgba(37,34,54,.06); }}
-  #tableBody tr[data-initial]::before {{ content: attr(data-initial); grid-area: logo; width: 46px; height: 46px; border-radius: 9px; display: flex; align-items: center;
-                   justify-content: center; background: var(--purple-50); border: 1px solid #ece3f6; color: var(--purple); font-family: var(--font-display); font-weight: 700; font-size: 1.05rem; }}
   #tableBody td {{ display: block; padding: 0; border: 0; min-width: 0; }}
   #tableBody td:nth-child(1) {{ grid-area: title; font-family: var(--font-display); font-weight: 700; font-size: .98rem; letter-spacing: -.015em; line-height: 1.35; }}
   #tableBody td:nth-child(1) a {{ color: var(--ink); }}
@@ -1811,7 +1805,8 @@ def generate_html(jobs: list[dict]) -> None:
   .feat-star {{ color: #f5c76b; }}
   .view-tab.feat .feat-star {{ color: #ffe3a3; }}
   body.dir-view #featStrip, body.feat-view #featStrip, body.feat-view .panel, body.feat-view #dateToggle,
-  body.feat-view #resultLine .fchip, body.feat-view #clearAll {{ display: none !important; }}
+  body.feat-view #resultLine, body.feat-view #jobsTable thead {{ display: none !important; }}
+  body.feat-view .table-wrap {{ margin-top: 1rem; }}
   #featStrip {{ margin-bottom: 1.2rem; }}
   .feat-head {{ display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: .7rem; }}
   .feat-head h3 {{ font-family: var(--font-display); font-size: 1rem; font-weight: 700; letter-spacing: -.01em; }}
@@ -1823,8 +1818,6 @@ def generate_html(jobs: list[dict]) -> None:
                 background: linear-gradient(160deg, var(--purple-50), var(--white) 65%); border: 1px solid var(--purple-200); color: var(--ink);
                 transition: border-color .12s, box-shadow .12s, transform .12s; }}
   .feat-tile:hover {{ text-decoration: none; border-color: var(--purple); box-shadow: 0 8px 22px rgba(117,69,191,.14); transform: translateY(-1px); }}
-  .feat-tile .ini {{ width: 34px; height: 34px; border-radius: 8px; display: flex; align-items: center; justify-content: center; margin-bottom: .25rem;
-                     background: var(--white); border: 1px solid #e6d8f4; color: var(--purple); font-family: var(--font-display); font-weight: 700; }}
   .feat-tile .t {{ font-family: var(--font-display); font-weight: 700; font-size: .9rem; line-height: 1.35; letter-spacing: -.01em;
                    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }}
   .feat-tile:hover .t {{ color: var(--purple); }}
@@ -1881,8 +1874,7 @@ def generate_html(jobs: list[dict]) -> None:
     .ask-go {{ width: 100%; }}
     #dateToggle {{ margin-left: 0; }}
     #jobsTable thead {{ position: static; margin-bottom: .6rem; }}
-    #tableBody tr {{ grid-template-columns: 38px minmax(0, 1fr); grid-template-areas: "logo title" "logo firm" "tags tags" "date date"; padding: 1rem; column-gap: .8rem; }}
-    #tableBody tr[data-initial]::before {{ width: 38px; height: 38px; font-size: .92rem; }}
+    #tableBody tr {{ grid-template-columns: minmax(0, 1fr); grid-template-areas: "title" "firm" "tags" "date"; padding: 1rem; }}
     #tableBody td:nth-child(4) {{ padding-top: .6rem; }}
   }}
 </style>
