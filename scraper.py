@@ -2709,7 +2709,8 @@ def generate_overview_html(jobs: list[dict]) -> None:
         for sec in sorted(st["orgs"], key=rank))
     tiles = "".join(f'<div class="tile"><div class="k">{label}</div><div class="v">{value:,}</div></div>' for label, value in (
         ("Organizations represented", st["firms"]), ("Active roles", st["roles"]),
-        ("Posted in the past 7 days", st["new7"]), ("Posted in the past 30 days", st["new30"])))
+        ("Posted in the past 7 days", st["new7"]), ("Posted in the past 30 days", st["new30"]),
+        ("Featured positions", len(fram_picks_for(jobs)))))
     html = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -2734,7 +2735,7 @@ def generate_overview_html(jobs: list[dict]) -> None:
   .eyebrow {{ font-size: .68rem; font-weight: 700; letter-spacing: .17em; text-transform: uppercase; color: var(--purple); }}
   h1 {{ font-family: var(--font-display); font-size: 1.7rem; font-weight: 700; letter-spacing: -.03em; margin: 0 0 .3rem; }}
   .lede {{ color: var(--ink-2); max-width: 720px; line-height: 1.55; }}
-  .tiles {{ display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .9rem; margin: 1.5rem 0 1.1rem; }}
+  .tiles {{ display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .9rem; margin: 1.5rem 0 1.1rem; }}
   .tile {{ background: var(--white); border: 1px solid var(--line); border-radius: 10px; padding: 1.1rem 1.2rem; }}
   .tile .k {{ font-size: .76rem; color: var(--muted); }}
   .tile .v {{ font-family: var(--font-display); font-size: 1.9rem; font-weight: 700; letter-spacing: -.02em; margin-top: .25rem; }}
@@ -2764,8 +2765,8 @@ def generate_overview_html(jobs: list[dict]) -> None:
   .og li {{ display: flex; justify-content: space-between; gap: .6rem; padding: .22rem 0; font-size: .8rem; }}
   .og li b {{ font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }}
   footer {{ margin-top: 1.6rem; color: var(--muted); font-size: .72rem; }}
-  @media (max-width: 960px) {{ .tiles {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }} .grid3 {{ grid-template-columns: minmax(0, 1fr); }} }}
-  @media (max-width: 560px) {{ header {{ padding: 0 1rem; }} main {{ padding: 1.3rem 1rem 2rem; }} .bars li, .scale {{ grid-template-columns: minmax(0, 8.5rem) minmax(0, 1fr) 4rem; }}
+  @media (max-width: 960px) {{ .tiles {{ grid-template-columns: repeat(3, minmax(0, 1fr)); }} .grid3 {{ grid-template-columns: minmax(0, 1fr); }} }}
+  @media (max-width: 560px) {{ .tiles {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }} header {{ padding: 0 1rem; }} main {{ padding: 1.3rem 1rem 2rem; }} .bars li, .scale {{ grid-template-columns: minmax(0, 8.5rem) minmax(0, 1fr) 4rem; }}
                                .tile .v {{ font-size: 1.5rem; }} }}
 </style>
 </head>
