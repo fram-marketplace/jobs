@@ -28,4 +28,20 @@ assert 'data-company="KKR"' in row and "<td>KKR</td>" in row, row
 al = S._firm_aliases([{"company": "CPP Investments | Investissements RPC", "firm": S.firm_name("CPP Investments | Investissements RPC")},
                       {"company": "Careers at KKR", "firm": "KKR"}])
 assert "cppib" in al.get(S.firm_name("CPP Investments | Investissements RPC"), []), al
+# Function (what the job is for), from the title
+F = S.function_label
+assert F("Investment Analyst") == "Investment" and F("Vice President, Private Credit") == "Investment" and F("Operating Partner") == "Investment"
+assert F("Investment Associate, Technology") == "Investment"          # tech is the sector here, not the job
+assert F("Quantitative Researcher - Machine Learning") == "Investment" and F("Quantitative Business Analyst - Equity Factor Models") == "Investment"
+assert F("2-Year Associate, Asset-Backed Finance") == "Investment" and F("Principal, Originator, Commercial Finance") == "Investment"
+assert F("Vice President, Investor Relations") == F("Director, Capital Formation") == F("Private Markets Product Specialist") == "Investor Relations / Capital Formation"
+assert F("Associate, Investment Operations") == F("Fund Operations Associate") == F("Operational Due Diligence Analyst") == "Operations"
+assert F("Analyst, Investment Accounting") == F("Senior Associate, Valuations") == F("Chief Financial Officer") == F("Associate Vice President, FP&A") == "Finance"
+assert F("Senior Finance Associate - General Partnership") == "Finance"
+assert F("Associate General Counsel") == F("Conseiller(-ère) principal(e), Conformité") == F("Senior Surveillance Associate - Market Abuse") == "Legal"
+assert F("Vice President, Cyber Security") == F("Quantitative Developer") == F("Senior Associate, Deskside Support") == F("Lead AI Governance") == "Technology"
+assert F("Associate/Senior Associate, Capital Solutions, CLO Surveillance") == "Investment" and F("") == "Investment"
+assert set(map(F, ["Analyst", "Associate", "Vice President"])) == {"Investment"} and all(x in S.FUNCTIONS for x in map(F, ["Accountant", "Engineer", "Counsel"]))
+row = S._rows_html([{"title": "Fund Accountant", "company": "Acme", "firm": "Acme", "location": "", "date_posted": "", "url": "", "description": "", "function": "Finance"}])
+assert 'data-function="Finance"' in row and 'class="tag fn">Finance' in row, row
 print("test_dashboard OK")

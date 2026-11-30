@@ -429,6 +429,63 @@ page site at the of inc incorporated llc l l c lp l p llp ltd limited co corp co
 trust""".split())   # not "group": "The Wilshire Group" is a different company from Wilshire
 
 
+# ── Job function (what the role is for), from the title. Shown as the Function filter on the public board. ──
+FUNCTIONS = ["Investment", "Investor Relations / Capital Formation", "Operations", "Finance", "Legal", "Technology"]
+
+def _any(t: str, pats) -> bool:
+    return any(_re.search(p, t) for p in pats)
+
+_FN_INVEST_MARK = [r"\binvest(ment|ments|ing|or)?\b(?! (operations|accounting|reporting|relations|services))", r"\bportfolio manag", r"\bprivate equity\b", r"\bventure\b",
+                   r"\bgrowth equity\b", r"\bbuyout", r"\bcredit\b", r"\bdeal", r"\bunderwrit", r"\bacquisition", r"\bco-?invest", r"\bsecondaries\b", r"\bresearch\b",
+                   r"\btrad(er|ing)\b", r"\bquant"]
+_FN_LEGAL = [r"\blegal\b", r"\bcounsel\b", r"\battorney", r"\blawyer", r"\bparalegal", r"\bcompliance\b", r"\bconformit", r"\bjuridique", r"\bavocat",
+             r"\bmarket abuse\b", r"\btrade surveillance\b", r"^ ?(senior |sr\.? )?surveillance associate"]
+_FN_IR = [r"\binvestor relations?\b", r"\bcapital formation\b", r"\bfundrais", r"\bcapital raising\b",
+          r"\bclient (relations|relationship|service|solutions|coverage|portfolio|success|experience|projections|investment strategy)", r"\brelationship manag",
+          r"\bbusiness development\b", r"\binvestor (services|solutions|engagement|product)", r"\bproduct specialist", r"\bdistribution\b", r"\bmarketing\b",
+          r"\binstitutional (sales|client)", r"\bsales\b", r"\b(strategic|commercial|customer|global|insurance|distribution) partnerships?\b", r"&\s*partnerships\b",
+          r"\bglobal client", r"\bpublic relations\b", r"\bcommunications\b", r"\bcorporate affairs\b", r"\bbrand\b", r"\bhead of product\b", r"\bproduct strategy\b",
+          r"\bpricing & packaging\b", r"\bsolution manager\b"]
+_FN_TECH = [r"\bengineer", r"\bdeveloper", r"\bd[ée]veloppeu", r"\bsoftware\b", r"\binformation (technology|security)\b", r"\bcyber", r"\bdevops\b",
+            r"\bdata (engineer|platform|architect|infrastructure)", r"\bdata scien", r"^ ?(senior |sr\.? )?data analyst\b", r"\barchitect\b",
+            r"\bit (support|service|manager|analyst|director|operations)", r"\bhelp ?desk\b", r"\bdesk(side|top) support\b", r"\bsystems? (administrator|analyst|engineer)",
+            r"\benterprise technology\b", r"\btechnology\b", r"\bmachine learning\b", r"\bai\b", r"\bsalesforce\b", r"\bsql\b", r"\bdatabase", r"\bbases de donn",
+            r"\bcorporate security\b", r"\bsecurity operations\b", r"\bdev\b", r"\bnetwork (engineer|administrator)", r"\bidentity and access\b", r"\bproduct manager\b",
+            r"\bbusiness intelligence\b", r"\bbusiness analyst\b", r"\biv&v\b", r"\bvalidation & verification\b"]
+_FN_FINANCE = [r"\baccount(ing|ant)\b", r"\bcontroller\b", r"\bcomptroller\b", r"\bfinance\b", r"\bfinancial (reporting|planning|analyst|accounting|controller|operations)",
+               r"\bfp&a\b", r"\btax\b", r"\btreasury\b", r"\baudit", r"\bvaluation", r"\bcfo\b", r"\bchief financial", r"\bpayroll\b", r"\bfund account", r"\bexpense",
+               r"\bcomptab", r"\bfinancier"]
+_FN_NOT_FINANCE = [r"\b(fund|structured|leveraged|project|infrastructure|real estate|asset[- ]based|asset[- ]backed|specialty|acquisition|commercial) finance\b",
+                   r"\boriginat", r"\bsecondaries\b.*\bfinance\b"]
+_FN_OPS = [r"\boperations?\b", r"\boperational\b", r"\bops\b", r"\bmiddle office\b", r"\bback office\b", r"\badministrat", r"\bonboarding\b", r"\bsettlement",
+           r"\breconciliation", r"\bcoo\b", r"\bchief operating", r"\bproject (manag|and)\b", r"\bprogram manag", r"\bprocurement\b", r"\bvendor", r"\breporting\b",
+           r"\bperformance (analyst|measurement|reporting)", r"\bexecutive (assistant|support)\b", r"\bhuman resources\b", r"\bhr\b", r"\btalent\b", r"\brecruit",
+           r"\bpeople\b", r"\bcorporate services\b", r"\bcorporate actions\b", r"\bfacilities\b", r"\boffice manag", r"\bchief of staff\b", r"\btransformation\b",
+           r"\bprocess\b", r"\benablement\b", r"\bdata (management|quality|operations|governance)"]
+
+
+def function_label(title: str) -> str:
+    """What the job is for, from its title: one of FUNCTIONS. Specific support-function words win over the default
+    (Investment), except where they describe the investing itself ('Asset-Backed Finance', 'Quantitative Researcher')."""
+    t = " " + (title or "").lower().replace("&amp;", "&") + " "
+    if _any(t, _FN_LEGAL):
+        return "Legal"
+    if _any(t, _FN_IR):
+        return "Investor Relations / Capital Formation"
+    if _any(t, [r"\binvestment (operations|accounting|reporting|services)\b", r"\bfund operations\b"]):
+        return "Finance" if "accounting" in t else "Operations"
+    if _any(t, [r"\bresearcher\b", r"\bresearch (analyst|associate)\b", r"\bquantitative (research|business analyst)"]) and not _any(t, [r"developer|engineer|\bdev\b"]):
+        return "Investment"
+    tech_word_only = _any(t, [r"\btechnology\b"]) and not _any(t, [r"engineer|developer|software|cyber|devops|architect|enterprise technology"])
+    if _any(t, _FN_TECH) and not (tech_word_only and _any(t, _FN_INVEST_MARK)):
+        return "Technology"
+    if _any(t, _FN_FINANCE) and not _any(t, _FN_NOT_FINANCE):
+        return "Finance"
+    if _any(t, _FN_OPS) and not _any(t, [r"\boperating partner\b", r"\bportfolio operations\b"]):
+        return "Operations"
+    return "Investment"
+
+
 def firm_name(company: str) -> str:
     """One display name per firm for the public board and Organization Directory.
     A company name maps to the firm's org_name in data/orgs.csv when it equals the firm's search_term or an alias,
@@ -1307,6 +1364,7 @@ def enrich(j: dict) -> dict:
     j["org_sector"] = sector_label(j)
     j["metro"] = metro_label(j.get("location", ""))
     j["firm"] = firm_name(j.get("company", ""))   # display only; the CSV keeps the feed's company name
+    j["function"] = function_label(j.get("title", ""))   # display only (Function filter); recomputed every run
     return j
 
 
@@ -1449,13 +1507,15 @@ def _rows_html(jobs: list[dict], fram_urls: set | None = None) -> str:
         is_pick = _norm_url(j.get("url")) in (fram_urls or ())
         pick_tag = '<span class="tag pick">&#128273; Fram selection</span>' if is_pick else ""
         initial = next((ch for ch in firm if ch.isalnum()), "·").upper()
+        fn = j.get("function") or function_label(j.get("title", ""))
+        fn_tag = f'<span class="tag fn">{escape(fn)}</span>' if fn != "Investment" else ""
         rows.append(
             f'<tr class="age-{age_class}" data-company="{escape(firm)}" data-metro="{escape(j.get("metro") or "")}" '
-            f'data-seniority="{escape(senior)}" data-sector="{escape(sector)}" data-side="{side_for(j)}" data-date="{escape(raw_date)}" data-fram="{1 if is_pick else 0}" '
+            f'data-seniority="{escape(senior)}" data-sector="{escape(sector)}" data-function="{escape(fn)}" data-side="{side_for(j)}" data-date="{escape(raw_date)}" data-fram="{1 if is_pick else 0}" '
             f'data-initial="{escape(initial)}">'
             f'<td data-sort="{escape(j["title"])}">{title_cell}</td>'
             f'<td>{escape(firm)}</td>'
-            f'<td data-sort="{escape(loc)}">{loc_tag}{pick_tag}{tags}</td>'
+            f'<td data-sort="{escape(loc)}">{loc_tag}{pick_tag}{fn_tag}{tags}</td>'
             f'<td data-sort="{escape(raw_date)}">{escape(_date_label(raw_date))}</td>'
             f'</tr>'
         )
@@ -1490,6 +1550,7 @@ def _firm_aliases(jobs: list[dict]) -> dict:
 def generate_html(jobs: list[dict]) -> None:
     stats    = _stats(jobs)
     firm_aliases_json = json.dumps(_firm_aliases(jobs), ensure_ascii=False).replace("</", "<\\/")
+    functions_json = json.dumps(FUNCTIONS)
     fram     = fram_picks_for(jobs)
     rows     = _rows_html(jobs, {_norm_url(p["job"]["url"]) for p in fram})
     fram_html = _fram_strip_html(fram)
@@ -1588,6 +1649,7 @@ def generate_html(jobs: list[dict]) -> None:
   /* ── Filter panel ── */
   .panel {{ background: var(--white); border: 1px solid var(--line); border-radius: 10px; }}
   .pill-row {{ display: flex; gap: .45rem; flex-wrap: wrap; align-items: center; padding: 1rem 1.2rem .15rem; }}
+  .pill-row.mid {{ padding-top: .6rem; }}
   .pill-row.second {{ padding-top: .6rem; padding-bottom: 1rem; }}
   .pill-label {{ font-size: .64rem; text-transform: uppercase; letter-spacing: .16em; color: var(--muted); font-weight: 700; width: 4.2rem; flex-shrink: 0; }}
   .pill {{ padding: .42rem .85rem; border: 1px solid var(--line); background: var(--white); color: var(--ink-2); font-size: .78rem; font-weight: 500;
@@ -1697,6 +1759,7 @@ def generate_html(jobs: list[dict]) -> None:
   .tag {{ display: inline-flex; align-items: center; gap: .25rem; font-size: .7rem; font-weight: 500; color: var(--tag-fg); background: var(--tag-bg);
           border-radius: 5px; padding: .28rem .55rem; white-space: nowrap; }}
   .tag.loc svg {{ color: #a99bbb; }}
+  .tag.fn {{ background: #eef4fb; color: #4a6584; }}
   .tag.pick {{ background: var(--purple-50); color: var(--purple); font-weight: 600; }}
   tr.age-fresh td:nth-child(4) {{ color: var(--new); font-weight: 700; }}
 
@@ -1844,6 +1907,7 @@ document.getElementById("gate-btn").addEventListener("click", openBoard);
       </div>
       <div class="panel">
         <div class="pill-row" id="sectorPills"></div>
+        <div class="pill-row mid" id="fnPills"></div>
         <div class="pill-row second" id="sidePills"></div>
         <div class="table-toolbar">
           <div style="display:flex;align-items:center;gap:.9rem;flex-wrap:wrap;">
@@ -1938,6 +2002,8 @@ const FILTERS = [
 ];
 const selected = {{}};   // key -> Set of chosen values (empty = no restriction)
 const sectorSel = new Set();   // empty = All; otherwise any of the core sector names / "Other" (multi-select)
+const FUNCTIONS = {functions_json};
+const fnSel = new Set();       // empty = All; otherwise any of FUNCTIONS (multi-select)
 const sideSel = new Set();     // empty = All; "LP" and/or "GP" (multi-select)
 let framOnly = false;          // true = only the Fram Selections roles
 let newRange = 0;      // 0 = all jobs, 7, or 30
@@ -1974,6 +2040,7 @@ function passes(row, ignore) {{
   }}
   if (ignore !== "sector" && sectorSel.size && !sectorSel.has(bucketOf(row))) return false;
   if (ignore !== "sector" && nlTypes.size && !nlTypes.has(row.dataset.sector)) return false;
+  if (ignore !== "function" && fnSel.size && !fnSel.has(row.dataset.function)) return false;
   if (ignore !== "side" && sideSel.size && !sideSel.has(row.dataset.side)) return false;
   if (framOnly && row.dataset.fram !== "1") return false;
   if (newRange && !inRange(row, newRange)) return false;
@@ -1992,6 +2059,17 @@ function buildPills() {{
       filterTable();
     }});
     sp.appendChild(b);
+  }});
+  const fp = document.getElementById("fnPills");
+  fp.innerHTML = '<span class="pill-label">Function</span>';
+  [["", "All"], ...FUNCTIONS.map(f => [f, f])].forEach(([v, label]) => {{
+    const b = document.createElement("button"); b.type = "button"; b.className = "pill"; b.dataset.v = v;
+    b.innerHTML = label + ' <span class="n"></span>';
+    b.addEventListener("click", () => {{
+      if (v === "") fnSel.clear(); else if (fnSel.has(v)) fnSel.delete(v); else fnSel.add(v);
+      filterTable();
+    }});
+    fp.appendChild(b);
   }});
   dp.innerHTML = '<span class="pill-label">Focus</span><span class="seg"></span>';
   SIDES.forEach(([v, label]) => {{
@@ -2012,14 +2090,19 @@ function buildPills() {{
 }}
 
 function updatePills(rows) {{
-  const bySector = {{}}, bySide = {{}};
+  const bySector = {{}}, bySide = {{}}, byFn = {{}};
   rows.forEach(r => {{
+    if (passes(r, "function")) {{ const k = r.dataset.function; byFn[k] = (byFn[k] || 0) + 1; byFn[""] = (byFn[""] || 0) + 1; }}
     if (passes(r, "sector")) {{ const k = bucketOf(r); bySector[k] = (bySector[k] || 0) + 1; bySector[""] = (bySector[""] || 0) + 1; }}
     if (passes(r, "side")) {{ const k = r.dataset.side || "none"; bySide[k] = (bySide[k] || 0) + 1; bySide[""] = (bySide[""] || 0) + 1; }}
   }});
   document.querySelectorAll("#sectorPills .pill").forEach(b => {{
     b.classList.toggle("active", b.dataset.v === "" ? sectorSel.size === 0 && nlTypes.size === 0 : sectorSel.has(b.dataset.v));
     b.querySelector(".n").textContent = bySector[b.dataset.v] || 0;
+  }});
+  document.querySelectorAll("#fnPills .pill").forEach(b => {{
+    b.classList.toggle("active", b.dataset.v === "" ? fnSel.size === 0 : fnSel.has(b.dataset.v));
+    b.querySelector(".n").textContent = byFn[b.dataset.v] || 0;
   }});
   const fbn = document.getElementById("framBtn"); if (fbn) fbn.classList.toggle("active", framOnly);
   document.querySelectorAll("#sidePills .pill[data-v]").forEach(b => {{
@@ -2108,7 +2191,7 @@ function buildNewJobs() {{
 function clearEverything() {{
   FILTERS.forEach(f => f._reset && f._reset());
   FILTERS.forEach(f => f._update && f._update());
-  window.setNewRange(0); sectorSel.clear(); sideSel.clear(); framOnly = false; searchBox.value = "";
+  window.setNewRange(0); sectorSel.clear(); fnSel.clear(); sideSel.clear(); framOnly = false; searchBox.value = "";
   nlTypes.clear(); textTerms = []; textAny = false; textLabel = ""; askReply.hidden = true; askSuggest.hidden = false;
   filterTable();
 }}
@@ -2116,6 +2199,7 @@ function clearEverything() {{
 function renderChips(visible) {{
   const chips = [];
   sectorSel.forEach(v => chips.push([v, () => sectorSel.delete(v)]));
+  fnSel.forEach(v => chips.push([v, () => fnSel.delete(v)]));
   sideSel.forEach(v => chips.push([v === "LP" ? "Allocator / LP" : "Direct / GP", () => sideSel.delete(v)]));
   if (framOnly) chips.push(["Fram Selections", () => {{ framOnly = false; }}]);
   if (newRange) chips.push(["New jobs: past " + newRange + " days", () => window.setNewRange(0)]);
@@ -2320,13 +2404,25 @@ const ASK_REGIONS = {{ "canada": m => /Other Canada|Toronto|Vancouver|Montreal|O
   "connecticut": m => /, CT$/.test(m), "ct": m => /, CT$/.test(m), "texas": m => /Dallas|Houston|Austin|San Antonio/.test(m),
   "california": m => /Los Angeles|San Francisco|San Diego/.test(m), "remote": m => m === "Remote / Unknown" }};
 // words that name a phrase better matched in the role itself
-const ASK_PHRASES = {{ "investor relations": ["investor relations"], "ir": ["investor relations"], "portfolio manager": ["portfolio manager"], "pm": ["portfolio manager"],
+const F_INV = "Investment", F_IR = "Investor Relations / Capital Formation", F_OPS = "Operations", F_FIN = "Finance", F_LEG = "Legal", F_TECH = "Technology";
+const ASK_FUNCTIONS = {{ "investment team": F_INV, "investment teams": F_INV, "investing team": F_INV, "front office": F_INV, "deal team": F_INV, "deal teams": F_INV,
+  "investment professional": F_INV, "investment professionals": F_INV, "investing roles": F_INV, "investing jobs": F_INV,
+  "investor relations": F_IR, "ir": F_IR, "capital formation": F_IR, "fundraising": F_IR, "capital raising": F_IR, "client solutions": F_IR, "business development": F_IR,
+  "marketing": F_IR, "product specialist": F_IR, "product specialists": F_IR,
+  "operations": F_OPS, "ops": F_OPS, "operational": F_OPS, "middle office": F_OPS, "back office": F_OPS, "fund operations": F_OPS, "investment operations": F_OPS,
+  "operational due diligence": F_OPS,
+  "finance": F_FIN, "accounting": F_FIN, "accountant": F_FIN, "accountants": F_FIN, "fund accounting": F_FIN, "valuation": F_FIN, "valuations": F_FIN, "fp&a": F_FIN,
+  "tax": F_FIN, "treasury": F_FIN, "controller": F_FIN, "audit": F_FIN,
+  "legal": F_LEG, "lawyer": F_LEG, "lawyers": F_LEG, "attorney": F_LEG, "attorneys": F_LEG, "counsel": F_LEG, "general counsel": F_LEG, "compliance": F_LEG,
+  "technology": F_TECH, "tech roles": F_TECH, "tech jobs": F_TECH, "tech team": F_TECH, "engineering": F_TECH, "engineer": F_TECH, "engineers": F_TECH, "software": F_TECH, "developer": F_TECH, "developers": F_TECH,
+  "it roles": F_TECH, "it jobs": F_TECH, "it support": F_TECH, "data science": F_TECH, "data scientist": F_TECH, "cybersecurity": F_TECH, "cyber": F_TECH }};
+const ASK_PHRASES = {{ "portfolio manager": ["portfolio manager"], "pm": ["portfolio manager"],
   "investment officer": ["investment officer"], "real assets": ["real assets"], "infrastructure": ["infrastructure"], "infra": ["infrastructure"],
   "fund of funds": ["fund of funds"], "co-investment": ["co-invest"], "co-invest": ["co-invest"], "coinvest": ["co-invest"], "quant": ["quant"], "quantitative": ["quant"],
   "cio": ["chief investment officer", "cio"], "chief investment officer": ["chief investment officer", "cio"], "cfo": ["chief financial officer", "cfo"],
-  "coo": ["chief operating officer", "coo"], "operations": ["operation"], "ops": ["operation"], "esg": ["esg", "sustainab", "impact"], "impact": ["impact"],
-  "risk": ["risk"], "data": ["data"], "research": ["research"], "fundraising": ["fundraising", "capital formation", "investor relations"],
-  "capital formation": ["capital formation"], "new jersey": ["new jersey", " nj"] }};
+  "coo": ["chief operating officer", "coo"], "esg": ["esg", "sustainab", "impact"], "impact": ["impact"],
+  "risk": ["risk"], "data": ["data"], "research": ["research"], "new jersey": ["new jersey", " nj"],
+  "technology investing": ["technology", "tech"], "tech investing": ["technology", "tech"], "technology investments": ["technology", "tech"] }};
 const ASK_STOP = new Set(("show me find get give list search searching looking look want need needs i im i'm am a an the and or of in at for to on with within from by near " +
   "around based any all some role roles job jobs position positions opening openings opportunity opportunities career careers work working hiring hire firm firms " +
   "company companies org orgs organization organizations that are is there what which who where please like something interested into level type kind open available " +
@@ -2372,6 +2468,7 @@ function buildLexicon() {{
   Object.entries(ASK_NEW).forEach(([k, v]) => add(k, "new", v));
   ASK_FRAM.forEach(k => add(k, "fram", true));
   Object.entries(ASK_PHRASES).forEach(([k, v]) => add(k, "phrase", v));
+  Object.entries(ASK_FUNCTIONS).forEach(([k, v]) => add(k, "function", v));
   // longest phrase first, so "new york" beats "new" and "senior associate" beats "senior"
   L.sort((a, b) => b.key.length - a.key.length);
   return L;
@@ -2379,7 +2476,7 @@ function buildLexicon() {{
 
 function parseAsk(text) {{
   ASK_LEX = ASK_LEX || buildLexicon();
-  const p = {{ core: [], types: new Set(), levels: new Set(), metros: new Set(), companies: new Set(), side: new Set(), newRange: 0, fram: false, terms: [], words: [] }};
+  const p = {{ core: [], functions: new Set(), types: new Set(), levels: new Set(), metros: new Set(), companies: new Set(), side: new Set(), newRange: 0, fram: false, terms: [], words: [] }};
   let q = " " + text.toLowerCase().replace(/[’‘]/g, "'").replace(/[“”"]/g, " ").replace(/\\s+/g, " ") + " ";
   for (const e of ASK_LEX) {{
     e.re.lastIndex = 0;
@@ -2395,6 +2492,7 @@ function parseAsk(text) {{
     else if (e.kind === "new") p.newRange = Math.max(p.newRange, e.val);
     else if (e.kind === "fram") p.fram = true;
     else if (e.kind === "phrase") {{ p.terms.push(e.val); p.words.push(e.key); }}
+    else if (e.kind === "function") p.functions.add(e.val);
   }}
   q.split(/[^a-z0-9+#&'-]+/).map(t => t.replace(/^['-]+|['-]+$/g, "")).filter(t => t.length >= 2 && !ASK_STOP.has(t)).forEach(t => {{
     const alts = [t]; if (t.length > 3 && t.endsWith("s")) alts.push(t.slice(0, -1));
@@ -2422,11 +2520,12 @@ function runAsk(text) {{
   text = (text || "").trim();
   // each question starts from a clean board, like a new turn in a chat
   FILTERS.forEach(f => f._reset && f._reset());
-  sectorSel.clear(); sideSel.clear(); nlTypes.clear(); framOnly = false; window.setNewRange(0);
+  sectorSel.clear(); fnSel.clear(); sideSel.clear(); nlTypes.clear(); framOnly = false; window.setNewRange(0);
   textTerms = []; textAny = false; textLabel = "";
   if (!text) {{ askReply.hidden = true; askSuggest.hidden = false; filterTable(); return; }}
   const p = parseAsk(text);
   p.sectors.forEach(v => sectorSel.add(v));
+  p.functions.forEach(v => fnSel.add(v));
   p.types.forEach(v => nlTypes.add(v));
   p.side.forEach(v => sideSel.add(v));
   framOnly = p.fram;
@@ -2443,7 +2542,7 @@ function runAsk(text) {{
   // nothing found: loosen the question one step at a time and say so in the reply
   let relaxed = "";
   if (!matchedRows().length && textTerms.length > 1) {{ textAny = true; filterTable(); if (matchedRows().length) relaxed = "any"; }}
-  const structured = sectorSel.size || nlTypes.size || sideSel.size || framOnly || newRange || levels.length || metros.length || companies.length;
+  const structured = sectorSel.size || fnSel.size || nlTypes.size || sideSel.size || framOnly || newRange || levels.length || metros.length || companies.length;
   if (!matchedRows().length && textTerms.length && structured) {{
     const keep = [textTerms, textAny, textLabel];
     textTerms = []; textAny = false; filterTable();
@@ -2455,7 +2554,7 @@ function runAsk(text) {{
 
 function showReply(text, p, picked, relaxed) {{
   const rows = matchedRows(), n = rows.length, orgs = new Set(rows.map(r => r.dataset.company)).size;
-  const parts = [...p.sectors, ...p.types, ...picked.levels, ...picked.companies];
+  const parts = [...p.sectors, ...p.functions, ...p.types, ...picked.levels, ...picked.companies];
   if (picked.metros.length) parts.push(picked.metros.length > 3 ? picked.metros.length + " locations" : picked.metros.join(" / "));
   p.side.forEach(v => parts.push(v === "LP" ? "Allocator / LP" : "Direct / GP"));
   if (p.newRange) parts.push("posted in the past " + p.newRange + " days");
