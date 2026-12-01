@@ -1,0 +1,96 @@
+# Website per firm, used only to show the firm's logo on Featured Positions (display only; nothing else reads it).
+# firm = the name as the public board shows it; domain = the firm's own website (no https://, no path).
+# A firm missing here falls back to its `domain` in data/orgs.csv, then to its own careers site; with none, the card shows the firm's initial.
+firm,domain
+Adams Street Partners,adamsstreetpartners.com
+Affinius Capital,affiniuscapital.com
+Aksia,aksia.com
+Apollo Global Management,apollo.com
+AQR Capital Management,aqr.com
+Ardian,ardian.com
+Ares Management,aresmgmt.com
+Bain Capital,baincapital.com
+Barings,barings.com
+Bayview Asset Management,bayview.com
+BlackRock Private Markets,blackrock.com
+Blackstone,blackstone.com
+Blue Owl Capital,blueowl.com
+Bridge Investment Group,bridgeig.com
+Bridgewater Associates,bridgewater.com
+Brown Advisory,brownadvisory.com
+Caisse de dépôt et placement du Québec (CDPQ),cdpq.com
+Callan,callan.com
+Cambridge Associates,cambridgeassociates.com
+Cerity Partners,ceritypartners.com
+City of Austin Employees’ Retirement System (COAERS),coaers.org
+Commonfund,commonfund.org
+CPP Investments | Investissements RPC,cppinvestments.com
+District of Columbia Retirement Board,dcrb.dc.gov
+EQT Group,eqtgroup.com
+ExodusPoint Capital Management,exoduspoint.com
+Flagship Pioneering,flagshippioneering.com
+Ford Foundation,fordfoundation.org
+Gates Foundation,gatesfoundation.org
+General Atlantic,generalatlantic.com
+GIC Private Limited,gic.com.sg
+Glenmede,glenmede.com
+Goldman Sachs Alternatives,goldmansachs.com
+Golub Capital,golubcapital.com
+Hamilton Lane,hamiltonlane.com
+HarbourVest Partners,harbourvest.com
+Harvard Management Company,hmc.harvard.edu
+HB Wealth,hbwealth.com
+HighVista Strategies,highvista.com
+HOOPP (Healthcare of Ontario Pension Plan),hoopp.com
+HPS Investment Partners,hpspartners.com
+ICONIQ,iconiq.com
+IEQ Capital,ieqcapital.com
+Illinois State Board of Investment (ISBI),isbinvestment.com
+Investment Management Corporation of Ontario (IMCO),imcoinvest.com
+J. Paul Getty Trust,getty.edu
+J.P. Morgan Asset Management (Alternatives),jpmorgan.com
+KKR,kkr.com
+LGT Capital Partners,lgtcp.com
+Los Angeles City Employees’ Retirement System (LACERS),lacers.org
+MAI Capital Management,mai.capital
+Man Group,man.com
+Meketa,meketa.com
+Millennium Management,mlp.com
+Morgan Stanley Investment Management (Alternatives),morganstanley.com
+NEPC,nepc.com
+New Hampshire Retirement System (NHRS),nhrs.org
+New York City Office of the Comptroller,comptroller.nyc.gov
+Oak Hill Advisors,oakhilladvisors.com
+"Oaktree Capital Management, L.P.",oaktreecapital.com
+OMERS,omers.com
+Ontario Teachers' Pension Plan,otpp.com
+OPTrust,optrust.com
+Orange County Employees Retirement System (OCERS),ocers.org
+Partners Capital,partners-cap.com
+Partners Group,partnersgroup.com
+Pathway Capital Management,pathwaycapital.com
+Point72 Asset Management,point72.com
+PSP Investments (Public Sector Pension Investment Board),investpsp.com
+Rockefeller Foundation,rockefellerfoundation.org
+Russell Investments,russellinvestments.com
+Schonfeld Strategic Advisors,schonfeld.com
+Silver Lake,silverlake.com
+Sixth Street,sixthstreet.com
+Soros Fund Management,soros.com
+Starwood Capital Group,starwoodcapital.com
+State Teachers Retirement System of Ohio (STRS Ohio),strsoh.org
+StepStone Group,stepstonegroup.com
+Strategic Investment Group,strategicgroup.com
+Temasek,temasek.com.sg
+The Andrew W Mellon Foundation,mellon.org
+The Carlyle Group,carlyle.com
+TIFF Advisory Services,tiff.org
+Tishman Speyer,tishmanspeyer.com
+TPG,tpg.com
+TrueBridge Capital Partners,truebridgecapital.com
+UTIMCO,utimco.org
+Viking Global Investors,vikingglobal.com
+Vista Equity Partners Management,vistaequitypartners.com
+Wilshire,wilshire.com
+Y Combinator,ycombinator.com
+Yale Investment,investments.yale.edu
