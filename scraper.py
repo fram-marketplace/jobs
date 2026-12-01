@@ -1578,7 +1578,6 @@ def generate_html(jobs: list[dict]) -> None:
     rows     = _rows_html(by_date, {_norm_url(p["job"]["url"]) for p in fram})
     fram_html = _featured_strip_html(fram)
     featured_n = len(fram)
-    chips    = _top_companies_html(stats["top_companies"])
     updated  = datetime.now().strftime("%B %d, %Y at %I:%M %p")
 
     html = f"""<!DOCTYPE html>
@@ -1656,9 +1655,18 @@ def generate_html(jobs: list[dict]) -> None:
   .hero-side p {{ font-size: .8rem; line-height: 1.6; color: rgba(255,255,255,.72); }}
 
   /* ── Board + sidebar ── */
-  .layout {{ display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 1.6rem; margin-top: 1.75rem; align-items: start; }}
+  .layout {{ display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 1.6rem; margin-top: 1.75rem; align-items: start; }}
+  body.dir-view .layout, body.feat-view .layout, .layout:not(:has(#featStrip)) {{ grid-template-columns: minmax(0, 1fr); }}
+  body.dir-view .side, body.feat-view .side {{ display: none; }}
   .board {{ min-width: 0; }}
-  .side {{ display: flex; flex-direction: column; gap: 1rem; position: sticky; top: 1rem; }}
+  .side {{ display: flex; flex-direction: column; gap: 1rem; }}
+  /* Featured Positions in the right column: tiles stacked top to bottom */
+  .side #featStrip {{ margin: 0; }}
+  .side .feat-head {{ flex-direction: column; align-items: flex-start; gap: .15rem; }}
+  .side .feat-head .sub {{ display: block; margin: .15rem 0 0; }}
+  .side .feat-row {{ flex-direction: column; overflow: visible; padding: 0; gap: .7rem; }}
+  .side .feat-tile {{ flex: none; width: 100%; }}
+  .side .feat-more {{ min-height: 0; padding: .8rem; }}
   .side-card {{ background: var(--white); border: 1px solid var(--line); border-radius: 10px; padding: 1.3rem 1.35rem; }}
   .side-card h3 {{ font-family: var(--font-display); font-size: .98rem; font-weight: 700; letter-spacing: -.01em; margin-bottom: .2rem; }}
   .side-card .sub {{ font-size: .76rem; color: var(--muted); margin-bottom: .9rem; line-height: 1.5; }}
@@ -1793,7 +1801,7 @@ def generate_html(jobs: list[dict]) -> None:
   #jobsTable.list thead {{ position: static; width: 100%; }}
   #jobsTable.list thead tr::before {{ content: none; }}
   #jobsTable.list thead tr, #jobsTable.list #tableBody tr {{
-    display: grid; grid-template-columns: minmax(0, 2.6fr) minmax(0, 1.5fr) minmax(0, 1.2fr) minmax(0, 1.35fr) minmax(0, 1.15fr) 6.6rem;
+    display: grid; grid-template-columns: minmax(0, 2.6fr) minmax(0, 1.5fr) minmax(0, 1.2fr) minmax(0, 1.35fr) minmax(0, 1.15fr) 8.4rem;
     grid-template-areas: "title firm loc sen sec date"; column-gap: 1rem; align-items: center; padding: 0 1.1rem; }}
   #jobsTable.list thead tr {{ gap: 0 1rem; min-height: 2.4rem; background: #fcfbfd; border-bottom: 1px solid var(--line); }}
   #jobsTable.list th {{ padding: .2rem 0; border-radius: 0; background: none; font-size: .64rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
@@ -1817,7 +1825,8 @@ def generate_html(jobs: list[dict]) -> None:
   #jobsTable.list #tableBody td:nth-child(3) .tag:not(.loc) {{ display: none; }}
   #jobsTable.list #tableBody td:nth-child(3) .tag.loc {{ display: inline; padding: 0; background: none; color: var(--ink-2); font-size: .8rem; }}
   #jobsTable.list #tableBody td:nth-child(3) .tag.loc svg {{ display: none; }}
-  #jobsTable.list #tableBody td:nth-child(4) {{ padding-top: .55rem; color: var(--muted); font-size: .76rem; }}
+  #jobsTable.list #tableBody td:nth-child(4) {{ padding-top: .55rem; color: var(--muted); font-size: .76rem; overflow: visible; text-overflow: clip; }}
+  #jobsTable.list th[data-col="3"] {{ white-space: nowrap; overflow: visible; }}
   #jobsTable.list .dp {{ display: none; }}
   #jobsTable.list .row-star {{ font-size: .75rem; margin-right: .3rem; }}
   body.list-layout #dateToggle {{ display: none; }}   /* the list always shows the date column */
@@ -1916,7 +1925,11 @@ def generate_html(jobs: list[dict]) -> None:
     .layout {{ grid-template-columns: minmax(0, 1fr); }}
     .side {{ display: contents; }}
     .layout > .board {{ order: 0; }}
-    .side .side-card {{ order: 1; }}
+    .side #featStrip {{ order: -1; margin-bottom: .4rem; }}
+    .side .feat-head {{ flex-direction: row; align-items: baseline; }}
+    .side .feat-head .sub {{ display: inline; margin: 0 0 0 .55rem; }}
+    .side .feat-row {{ flex-direction: row; overflow-x: auto; padding: .1rem .1rem .6rem; }}
+    .side .feat-tile {{ flex: 0 0 250px; width: auto; }}
   }}
   @media (max-width: 1080px) {{
     .hero {{ grid-template-columns: minmax(0, 1fr); }}
@@ -1936,8 +1949,8 @@ def generate_html(jobs: list[dict]) -> None:
     .ask {{ padding: 0 1rem 1rem; }}
     .ask-box {{ flex-wrap: wrap; padding: .4rem .4rem .4rem .85rem; }}
     #searchBox {{ font-size: 16px; }}
-    .feat-tile {{ flex-basis: 78%; }}
-    .feat-head .sub {{ display: block; margin: .2rem 0 0; }}
+    .feat-tile, .side .feat-tile {{ flex-basis: 78%; }}
+    .feat-head .sub, .side .feat-head .sub {{ display: block; margin: .2rem 0 0; }}
     .view-tabs {{ gap: 1rem; flex-wrap: wrap; }}
     .ask-go {{ width: 100%; }}
     #dateToggle {{ margin-left: 0; }}
@@ -2011,7 +2024,7 @@ document.getElementById("gate-btn").addEventListener("click", openBoard);
     <!-- Jobs list / Organization directory (same filters drive both views) -->
     <section class="board table-section">
       <div class="view-tabs" role="tablist">
-        <button type="button" class="view-tab" id="tabFeat" data-view="featured" role="tab" aria-selected="false">Featured Positions <span class="badge">{featured_n}</span></button>
+        <button type="button" class="view-tab" id="tabFeat" data-view="featured" role="tab" aria-selected="false">Featured Positions</button>
         <button type="button" class="view-tab active" id="tabJobs" data-view="jobs" role="tab" aria-selected="true">Jobs <span class="badge" id="tabJobsN"></span></button>
         <button type="button" class="view-tab" id="tabDir" data-view="dir" role="tab" aria-selected="false">Organization Directory <span class="badge" id="tabDirN"></span></button>
       </div>
@@ -2021,7 +2034,6 @@ document.getElementById("gate-btn").addEventListener("click", openBoard);
         <p>A short list of standout roles, hand-picked by the iConnections and Fram teams, from among the most compelling openings in alternative investments.</p>
         {'' if featured_n else '<p class="empty">No featured positions are listed right now. Check back soon.</p>'}
       </section>
-      {fram_html}
       <div class="panel">
         <div class="table-toolbar">
           <div style="display:flex;align-items:center;gap:.9rem;flex-wrap:wrap;">
@@ -2078,13 +2090,7 @@ document.getElementById("gate-btn").addEventListener("click", openBoard);
     </section>
 
     <aside class="side">
-      <div class="side-card">
-        <h3>Top hiring organizations</h3>
-        <div class="sub">Click a firm to see its open roles.</div>
-        <div class="companies-wrap">
-          {chips if chips else '<span style="color:var(--muted);font-size:.8rem;">No data</span>'}
-        </div>
-      </div>
+      {fram_html}
     </aside>
 
   </div>
@@ -2429,8 +2435,6 @@ document.querySelectorAll(".view-tab").forEach(t => t.addEventListener("click", 
 document.querySelectorAll("[data-goto='featured']").forEach(b => b.addEventListener("click", () => {{
   setView("featured"); document.querySelector(".view-tabs").scrollIntoView({{ behavior: "smooth", block: "start" }});
 }}));
-// Sidebar "Top hiring organizations": same as clicking the name in the directory
-document.querySelectorAll(".company-chip[data-firm]").forEach(b => b.addEventListener("click", () => showOrg(b.dataset.firm)));
 
 // ── Ask box: plain-English search. A sentence becomes the board's own filters (shown as removable chips) plus keywords.
 //    Runs entirely in the page: sectors / institution types, seniority, cities, firm names, LP / GP, recency, Featured Positions;
