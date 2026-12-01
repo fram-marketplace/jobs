@@ -47,5 +47,7 @@ assert 'data-initial="A"' in lg and "s2/favicons?domain=acme.com" in lg and 'one
 assert "<img" not in S._logo_html({"firm": "Zeta Fund", "url": ""})
 rows = S._rows_html([job(1, firm="Acme"), job(2)], {S._norm_url(job(1)["url"])})
 assert rows.count('class="logo-cell"') == 1, rows                                                   # only featured rows carry a logo cell
+assert rows.count('class="inq-cell"') == 1 and 'data-title="Role 1"' in rows, rows                    # ... and an Inquire button
+assert 'class="feat-inquire" data-title="Role 3"' in S._featured_strip_html(got)                     # tiles' Inquire opens the same window
 S._FIRM_LOGOS = None
 print("test_fram OK")
