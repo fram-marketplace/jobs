@@ -1478,7 +1478,8 @@ def _featured_strip_html(picks: list[dict]) -> str:
             + (f'<span class="l">{_PIN_SVG}{escape(loc)}</span>' if loc else "")
             + f'<span class="tags">{tags}</span>'
             # placeholder for a future enquiry flow: no action yet
-            + f'<button type="button" class="feat-inquire" aria-label="Inquire about {escape(j["title"])} at {escape(firm)}">Inquire</button></div>')
+            + f'<button type="button" class="feat-inquire" data-title="{escape(j["title"])}" data-firm="{escape(firm)}" '
+              f'aria-label="Inquire about {escape(j["title"])} at {escape(firm)}">Inquire</button></div>')
     if len(picks) > FEATURED_PREVIEW:
         tiles.append(f'<button type="button" class="feat-tile feat-more" data-goto="featured">View all {len(picks)}<br>featured positions &rarr;</button>')
     return ('<section id="featStrip" aria-label="Featured Positions">'
@@ -1594,7 +1595,9 @@ def _rows_html(jobs: list[dict], fram_urls: set | None = None) -> str:
             f'<td data-sort="{escape(raw_date)}">{_date_cell(raw_date)}</td>'
             f'<td data-sort="{escape(senior)}">{escape(senior if senior != "Not specified" else "")}</td>'
             f'<td data-sort="{escape(sector)}">{escape(sector if sector != "Not classified" else "")}</td>'
-            + (f'<td class="logo-cell">{_logo_html(j)}</td>' if is_pick else "") +
+            + (f'<td class="logo-cell">{_logo_html(j)}</td>'
+               f'<td class="inq-cell"><button type="button" class="feat-inquire" data-title="{escape(j["title"])}" data-firm="{escape(firm)}" '
+               f'aria-label="Inquire about {escape(j["title"])} at {escape(firm)}">Inquire</button></td>' if is_pick else "") +
             f'</tr>'
         )
     return "\n".join(rows)
@@ -1951,7 +1954,11 @@ def generate_html(jobs: list[dict]) -> None:
   .feat-tile .logo {{ margin-bottom: .45rem; }}
   #tableBody td.logo-cell {{ display: none; }}
   /* Featured Positions tab: always cards, each with the firm's logo on the left */
-  body.feat-view #tableBody tr {{ grid-template-columns: 52px minmax(0, 1fr) auto; grid-template-areas: "logo title date" "logo firm date" "logo tags tags"; }}
+  #tableBody td.inq-cell {{ display: none; }}
+  body.feat-view #tableBody tr {{ grid-template-columns: 52px minmax(0, 1fr) auto; grid-template-areas: "logo title inq" "logo firm inq" "logo tags inq"; }}
+  body.feat-view #tableBody td:nth-child(4) {{ display: none; }}
+  body.feat-view #tableBody td.inq-cell {{ display: flex; grid-area: inq; align-self: center; padding-left: 1rem; }}
+  body.feat-view #tableBody td.inq-cell .feat-inquire {{ margin-top: 0; padding: .5rem 1.15rem; font-size: .8rem; }}
   body.feat-view #tableBody td.logo-cell {{ display: block; grid-area: logo; }}
   body.feat-view #tableBody td.logo-cell .logo {{ width: 44px; height: 44px; }}
   body.feat-view #tableBody .tag.pick {{ display: none; }}   /* every card here is featured */
@@ -1968,6 +1975,30 @@ def generate_html(jobs: list[dict]) -> None:
   .feat-inquire {{ position: relative; z-index: 1; align-self: flex-start; margin-top: .6rem; padding: .38rem .9rem; border-radius: 999px; cursor: pointer;
                    border: 1px solid #d6c4f0; background: var(--white); color: var(--purple); font-size: .74rem; font-weight: 700; }}
   .feat-inquire:hover {{ background: var(--purple); border-color: var(--purple); color: #fff; }}
+
+  /* ── Inquiry window (preview: nothing is sent yet) ── */
+  #inquiry {{ margin: auto; border: 0; padding: 0; border-radius: 14px; width: min(440px, calc(100vw - 2rem)); box-shadow: 0 30px 80px rgba(28,20,43,.35); color: var(--ink); }}
+  #inquiry::backdrop {{ background: rgba(28,20,43,.45); }}
+  #inquiry form {{ padding: 1.4rem 1.5rem 1.3rem; display: flex; flex-direction: column; gap: .8rem; }}
+  #inquiry .iq-head {{ display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }}
+  #inquiry h2 {{ font-family: var(--font-display); font-size: 1.1rem; font-weight: 700; letter-spacing: -.02em; }}
+  #inquiry .iq-role {{ font-size: .8rem; color: var(--purple); font-weight: 600; margin-top: .2rem; }}
+  #inquiry .iq-x {{ border: 0; background: none; font-size: 1.2rem; line-height: 1; color: var(--muted); cursor: pointer; padding: .1rem .3rem; border-radius: 6px; }}
+  #inquiry .iq-x:hover {{ background: var(--tag-bg); color: var(--ink); }}
+  #inquiry label {{ display: flex; flex-direction: column; gap: .3rem; font-size: .76rem; font-weight: 600; color: var(--ink-2); }}
+  #inquiry label .lt span {{ font-weight: 400; color: var(--muted); }}
+  #inquiry input, #inquiry textarea {{ font: inherit; font-size: .86rem; font-weight: 400; color: var(--ink); padding: .6rem .75rem; border: 1px solid var(--line);
+                                        border-radius: 8px; background: var(--white); outline: none; }}
+  #inquiry textarea {{ min-height: 5.5rem; resize: vertical; }}
+  #inquiry input:focus, #inquiry textarea:focus {{ border-color: var(--purple); box-shadow: 0 0 0 3px var(--purple-100); }}
+  #inquiry .iq-actions {{ display: flex; justify-content: flex-end; gap: .5rem; margin-top: .3rem; }}
+  #inquiry .iq-actions button {{ padding: .6rem 1.1rem; border-radius: 8px; font-size: .82rem; font-weight: 600; cursor: pointer; }}
+  #inquiry .iq-cancel {{ border: 1px solid var(--line); background: var(--white); color: var(--ink-2); }}
+  #inquiry .iq-send {{ border: 0; background: var(--purple); color: #fff; }}
+  #inquiry .iq-send:hover {{ background: var(--purple-dk); }}
+  #inquiry .iq-done {{ padding: 1.6rem 1.5rem; text-align: center; display: flex; flex-direction: column; gap: .6rem; align-items: center; }}
+  #inquiry .iq-done p {{ font-size: .86rem; color: var(--ink-2); line-height: 1.5; }}
+  #inquiry .iq-done[hidden], #inquiry form[hidden] {{ display: none; }}
   .feat-more {{ align-items: center; justify-content: center; text-align: center; cursor: pointer; font-family: var(--font-display); font-weight: 700;
                 font-size: .9rem; color: var(--purple); background: var(--white); border-style: dashed; }}
   #featuredIntro {{ background: linear-gradient(140deg, var(--purple-50), var(--white) 70%); border: 1px solid var(--purple-200); border-radius: 10px;
@@ -2027,6 +2058,8 @@ def generate_html(jobs: list[dict]) -> None:
     #jobsTable thead {{ position: static; margin-bottom: .6rem; }}
     #tableBody tr {{ grid-template-columns: minmax(0, 1fr); grid-template-areas: "title" "firm" "tags" "date"; padding: 1rem; }}
     #tableBody td:nth-child(4) {{ padding-top: .6rem; }}
+    body.feat-view #tableBody tr {{ grid-template-columns: 44px minmax(0, 1fr); grid-template-areas: "logo title" "logo firm" "tags tags" "inq inq"; column-gap: .8rem; }}
+    body.feat-view #tableBody td.inq-cell {{ padding: .8rem 0 0; }}
     #jobsTable.list thead {{ display: none; }}
     #jobsTable.list #tableBody tr {{ grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title title" "firm date"; row-gap: 0; padding: .55rem .9rem; }}
     #jobsTable.list #tableBody td {{ padding: .1rem 0; }}
@@ -2164,6 +2197,26 @@ document.getElementById("gate-btn").addEventListener("click", openBoard);
     </aside>
 
   </div>
+
+  <!-- Inquiry window: preview only, nothing is sent or stored yet -->
+  <dialog id="inquiry" aria-labelledby="iqTitle">
+    <form id="iqForm" method="dialog" novalidate>
+      <div class="iq-head">
+        <div><h2 id="iqTitle">Inquire about this role</h2><div class="iq-role" id="iqRole"></div></div>
+        <button type="button" class="iq-x" id="iqClose" aria-label="Close">&times;</button>
+      </div>
+      <label>Name<input name="name" autocomplete="name" required></label>
+      <label>Email<input name="email" type="email" autocomplete="email" required></label>
+      <label><span class="lt">LinkedIn <span>(optional)</span></span><input name="linkedin" type="url" placeholder="https://www.linkedin.com/in/…"></label>
+      <label><span class="lt">Relevant experience <span>(optional)</span></span><textarea name="experience" placeholder="A few lines on why this role fits"></textarea></label>
+      <div class="iq-actions"><button type="button" class="iq-cancel" id="iqCancel">Cancel</button><button type="submit" class="iq-send">Submit inquiry</button></div>
+    </form>
+    <div class="iq-done" id="iqDone" hidden>
+      <h2>Thanks for your interest</h2>
+      <p>Inquiries aren't being sent yet: this form is a preview of how expressing interest in a featured role will work.</p>
+      <div class="iq-actions"><button type="button" class="iq-send" id="iqOk">Close</button></div>
+    </div>
+  </dialog>
 
   <footer>
     <span>iConnections &times; Fram &middot; Alternative investment job board &middot; Updated {updated}</span>
@@ -2745,6 +2798,28 @@ document.querySelectorAll("#askSuggest button[data-q]").forEach(b => b.addEventL
 buildFilters();
 buildPills();
 buildNewJobs();
+
+// ── Inquire: opens the inquiry window for that role (preview only; nothing is sent or stored) ──
+(function() {{
+  const dlg = document.getElementById("inquiry"), form = document.getElementById("iqForm"), done = document.getElementById("iqDone");
+  if (!dlg || typeof dlg.showModal !== "function") return;
+  const close = () => dlg.close();
+  document.addEventListener("click", e => {{
+    const b = e.target.closest(".feat-inquire");
+    if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    form.reset(); form.hidden = false; done.hidden = true;
+    document.getElementById("iqRole").textContent = (b.dataset.title || "") + (b.dataset.firm ? " · " + b.dataset.firm : "");
+    dlg.showModal(); form.querySelector("input[name=name]").focus();
+  }});
+  form.addEventListener("submit", e => {{
+    e.preventDefault();
+    if (!form.checkValidity()) {{ form.reportValidity(); return; }}
+    form.hidden = true; done.hidden = false; document.getElementById("iqOk").focus();   // nothing leaves the page
+  }});
+  ["iqClose", "iqCancel", "iqOk"].forEach(id => document.getElementById(id).addEventListener("click", close));
+  dlg.addEventListener("click", e => {{ if (e.target === dlg) close(); }});   // click outside the box
+}})();
 
 // ── List / Cards toggle ──
 const layoutToggle = document.createElement("span");
