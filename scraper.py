@@ -1700,7 +1700,7 @@ def generate_html(jobs: list[dict]) -> None:
   /* ── Hero ── */
   .hero {{ position: relative; overflow: hidden; border-radius: 14px; color: #fff; padding: 2.1rem 2.2rem 1.5rem;
            background: radial-gradient(ellipse at 88% 100%, var(--glow) 0, rgba(0,0,0,0) 58%), linear-gradient(110deg, var(--deep), var(--deep-2));
-           display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "main stats" "updated powered"; column-gap: 3rem; row-gap: 1.6rem; }}
+           display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "main stats" "updated powered"; column-gap: 3rem; row-gap: 1.6rem; }}
   .hero::after {{ content: ""; position: absolute; right: -120px; top: -160px; width: 520px; height: 520px; border-radius: 50%;
                   border: 1px solid rgba(255,255,255,.06); box-shadow: 0 0 0 60px rgba(255,255,255,.015), 0 0 0 130px rgba(255,255,255,.012); pointer-events: none; }}
   .hero > * {{ position: relative; z-index: 1; }}
@@ -1709,7 +1709,7 @@ def generate_html(jobs: list[dict]) -> None:
   .hero h1 {{ font-family: var(--font-display); font-weight: 600; font-size: clamp(1.7rem, 3.2vw, 2.35rem); line-height: 1.12; letter-spacing: -.035em; margin: .7rem 0 .65rem; }}
   .hero p {{ color: rgba(255,255,255,.74); font-size: .9rem; line-height: 1.6; max-width: 560px; }}
   /* stats: a vertical list on the right, number then label */
-  .hero-stats {{ grid-area: stats; align-self: center; display: flex; flex-direction: column; gap: .9rem; min-width: 230px;
+  .hero-stats {{ grid-area: stats; align-self: center; justify-self: start; margin-left: clamp(1rem, 4vw, 5rem); display: flex; flex-direction: column; gap: .9rem; min-width: 230px;
                  border-left: 1px solid rgba(255,255,255,.16); padding-left: 1.8rem; }}
   .hero-stats div {{ display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: baseline; gap: .7rem; }}
   .hero-stats dd {{ font-family: var(--font-display); font-size: 1.6rem; font-weight: 700; letter-spacing: -.02em; line-height: 1; min-width: 3.2rem; }}
@@ -2039,7 +2039,7 @@ def generate_html(jobs: list[dict]) -> None:
   }}
   @media (max-width: 1080px) {{
     .hero {{ grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "main main" "stats stats" "updated powered"; row-gap: 1.3rem; }}
-    .hero-stats {{ flex-direction: row; flex-wrap: wrap; gap: 1.6rem; border-left: 0; padding-left: 0; min-width: 0; }}
+    .hero-stats {{ flex-direction: row; flex-wrap: wrap; gap: 1.6rem; border-left: 0; padding-left: 0; min-width: 0; margin-left: 0; }}
     .hero-stats div {{ flex-direction: column-reverse; align-items: flex-start; gap: .25rem; }}
   }}
   @media (max-width: 640px) {{
