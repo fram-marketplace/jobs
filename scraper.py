@@ -2024,7 +2024,7 @@ document.getElementById("gate-btn").addEventListener("click", openBoard);
     <!-- Jobs list / Organization directory (same filters drive both views) -->
     <section class="board table-section">
       <div class="view-tabs" role="tablist">
-        <button type="button" class="view-tab" id="tabFeat" data-view="featured" role="tab" aria-selected="false">Featured Positions <span class="badge">{featured_n}</span></button>
+        <button type="button" class="view-tab" id="tabFeat" data-view="featured" role="tab" aria-selected="false">Featured Positions</button>
         <button type="button" class="view-tab active" id="tabJobs" data-view="jobs" role="tab" aria-selected="true">Jobs <span class="badge" id="tabJobsN"></span></button>
         <button type="button" class="view-tab" id="tabDir" data-view="dir" role="tab" aria-selected="false">Organization Directory <span class="badge" id="tabDirN"></span></button>
       </div>
