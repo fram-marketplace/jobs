@@ -37,4 +37,15 @@ tile = S._featured_strip_html([{"job": job(1, seniority="Director / VP / Princip
 assert "Director / VP / Principal" in tile and 'class="feat-inquire"' in tile and '<a class="t" href="https://x.com/1/"' in tile, tile
 rows = S._rows_html(jobs, {S._norm_url(p["job"]["url"]) for p in got})
 assert rows.count('data-fram="1"') == 7 and rows.count('data-fram="0"') == 1 and 'class="tag pick">Featured' in rows
+# Logos: data/firm_logos.csv first, then the firm's own careers site; no website -> initial only
+S._FIRM_LOGOS = {"acme": "acme.com"}
+assert S.logo_domain({"firm": "Acme", "url": "https://boards.greenhouse.io/acme/1"}) == "acme.com"
+assert S.logo_domain({"firm": "Zeta Fund", "url": "https://careers.zetafund.com/jobs/1"}) == "zetafund.com"
+assert S.logo_domain({"firm": "Zeta Fund", "url": "https://zeta.wd1.myworkdayjobs.com/x"}) == ""          # a job-board host is not the firm's site
+lg = S._logo_html({"firm": "Acme", "url": ""})
+assert 'data-initial="A"' in lg and "s2/favicons?domain=acme.com" in lg and 'onerror="this.remove()"' in lg, lg
+assert "<img" not in S._logo_html({"firm": "Zeta Fund", "url": ""})
+rows = S._rows_html([job(1, firm="Acme"), job(2)], {S._norm_url(job(1)["url"])})
+assert rows.count('class="logo-cell"') == 1, rows                                                   # only featured rows carry a logo cell
+S._FIRM_LOGOS = None
 print("test_fram OK")

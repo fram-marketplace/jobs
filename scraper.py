@@ -1403,6 +1403,60 @@ def fram_picks_for(jobs: list[dict]) -> list[dict]:
     return picks
 
 
+_FIRM_LOGOS = None
+_ATS_HOST_WORDS = ("myworkdayjobs", "greenhouse", "lever.co", "ashbyhq", "smartrecruiters", "icims", "workable", "jobvite", "taleo",
+                   "successfactors", "oraclecloud", "ultipro", "adp.com", "paylocity", "paycom", "paycor", "bamboohr", "recruitee", "dayforce",
+                   "eightfold", "avature", "jazzhr", "applytojob", "breezy", "rippling", "linkedin", "indeed", "ziprecruiter", "phenom",
+                   "brassring", "csod", "pageuppeople", "harri.com", "google.com", "noviams")
+
+
+def _load_firm_logos() -> dict:
+    """data/firm_logos.csv: firm display name (lowercase) -> website domain, for Featured Positions logos."""
+    global _FIRM_LOGOS
+    if _FIRM_LOGOS is None:
+        _FIRM_LOGOS = {}
+        path = pathlib.Path(__file__).parent / "data" / "firm_logos.csv"
+        try:
+            with open(path, newline="", encoding="utf-8") as f:
+                for r in csv.DictReader(l for l in f if not l.lstrip().startswith("#")):
+                    firm, dom = (r.get("firm") or "").strip(), (r.get("domain") or "").strip().lower()
+                    if firm and dom:
+                        _FIRM_LOGOS[firm.lower()] = dom.removeprefix("https://").removeprefix("http://").removeprefix("www.").split("/")[0]
+        except FileNotFoundError:
+            pass
+    return _FIRM_LOGOS
+
+
+def logo_domain(j: dict) -> str:
+    """Website to take the firm's logo from: data/firm_logos.csv, else the firm's `domain` in data/orgs.csv, else the
+    host of its own careers site (not a job-board host such as Workday or Greenhouse). '' when unknown."""
+    firm = (j.get("firm") or j.get("company") or "").strip()
+    d = _load_firm_logos().get(firm.lower())
+    if d:
+        return d
+    meta = _load_org_meta()
+    r = meta.get(firm.lower()) or _match_org(meta, firm.lower())
+    d = ((r or {}).get("domain") or "").strip().lower()
+    if d:
+        return d.removeprefix("www.")
+    from urllib.parse import urlparse
+    host = (urlparse(j.get("url") or "").hostname or "").lower()
+    if host and not any(a in host for a in _ATS_HOST_WORDS):
+        return host.removeprefix("www.").removeprefix("careers.").removeprefix("jobs.").removeprefix("career.")
+    return ""
+
+
+def _logo_html(j: dict, cls: str = "logo") -> str:
+    """The firm's logo (its website icon, via Google's icon service, 128px). If the image can't load, or the website is
+    unknown, the box shows the firm's initial instead."""
+    firm = j.get("firm") or j.get("company") or ""
+    initial = next((ch for ch in firm if ch.isalnum()), "·").upper()
+    d = logo_domain(j)
+    img = (f'<img src="https://www.google.com/s2/favicons?domain={escape(d)}&amp;sz=128" alt="" loading="lazy" '
+           f'referrerpolicy="no-referrer" onerror="this.remove()">') if d else ""
+    return f'<span class="{cls}" data-initial="{escape(initial)}" aria-hidden="true">{img}</span>'
+
+
 def _featured_strip_html(picks: list[dict]) -> str:
     """Featured Positions preview under the tabs: up to FEATURED_PREVIEW tiles left to right, then 'View all'."""
     if not picks:
@@ -1419,6 +1473,7 @@ def _featured_strip_html(picks: list[dict]) -> str:
         loc = short_location(j.get("location", ""))
         tiles.append(
             f'<div class="feat-tile">'
+            + _logo_html(j) +
             f'<a class="t" href="{escape(j["url"])}" target="_blank" rel="noopener">{escape(j["title"])}</a><span class="f">{escape(firm)}</span>'
             + (f'<span class="l">{_PIN_SVG}{escape(loc)}</span>' if loc else "")
             + f'<span class="tags">{tags}</span>'
@@ -1539,6 +1594,7 @@ def _rows_html(jobs: list[dict], fram_urls: set | None = None) -> str:
             f'<td data-sort="{escape(raw_date)}">{_date_cell(raw_date)}</td>'
             f'<td data-sort="{escape(senior)}">{escape(senior if senior != "Not specified" else "")}</td>'
             f'<td data-sort="{escape(sector)}">{escape(sector if sector != "Not classified" else "")}</td>'
+            + (f'<td class="logo-cell">{_logo_html(j)}</td>' if is_pick else "") +
             f'</tr>'
         )
     return "\n".join(rows)
@@ -1886,6 +1942,19 @@ def generate_html(jobs: list[dict]) -> None:
                 background: linear-gradient(160deg, var(--purple-50), var(--white) 65%); border: 1px solid var(--purple-200); color: var(--ink);
                 transition: border-color .12s, box-shadow .12s, transform .12s; }}
   .feat-tile:hover {{ text-decoration: none; border-color: var(--purple); box-shadow: 0 8px 22px rgba(117,69,191,.14); transform: translateY(-1px); }}
+  /* Firm logo: website icon in a white rounded box; the firm's initial shows if there is no image */
+  .logo {{ width: 40px; height: 40px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; overflow: hidden;
+           border-radius: 9px; background: var(--white); border: 1px solid var(--line); box-shadow: 0 1px 2px rgba(37,34,54,.05); }}
+  .logo img {{ width: 72%; height: 72%; object-fit: contain; }}
+  .logo:not(:has(img))::before {{ content: attr(data-initial); color: var(--purple); font-family: var(--font-display); font-weight: 700; font-size: 1rem; }}
+  .logo:not(:has(img)) {{ background: var(--purple-50); border-color: #ece3f6; }}
+  .feat-tile .logo {{ margin-bottom: .45rem; }}
+  #tableBody td.logo-cell {{ display: none; }}
+  /* Featured Positions tab: always cards, each with the firm's logo on the left */
+  body.feat-view #tableBody tr {{ grid-template-columns: 52px minmax(0, 1fr) auto; grid-template-areas: "logo title date" "logo firm date" "logo tags tags"; }}
+  body.feat-view #tableBody td.logo-cell {{ display: block; grid-area: logo; }}
+  body.feat-view #tableBody td.logo-cell .logo {{ width: 44px; height: 44px; }}
+  body.feat-view #tableBody .tag.pick {{ display: none; }}   /* every card here is featured */
   .feat-tile .t {{ font-family: var(--font-display); font-weight: 700; font-size: .9rem; line-height: 1.35; letter-spacing: -.01em;
                    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }}
   .feat-tile:hover .t {{ color: var(--purple); }}
@@ -2304,7 +2373,8 @@ function renderChips(visible) {{
 // List (default) shows 50 per page, Cards 25; the choice is remembered in this browser
 let layout = "list";
 try {{ if (localStorage.getItem("fram_layout") === "cards") layout = "cards"; }} catch (e) {{}}
-const pageSize = () => layout === "list" ? 50 : 25;
+const effectiveLayout = () => view === "featured" ? "cards" : layout;   // Featured Positions always shows cards
+const pageSize = () => effectiveLayout() === "list" ? 50 : 25;
 let page = 1;
 const pager = document.getElementById("pager");
 
@@ -2424,6 +2494,7 @@ function setView(v) {{
   document.body.classList.toggle("feat-view", v === "featured");
   directory.hidden = v !== "dir";
   document.getElementById("featuredIntro").hidden = v !== "featured";
+  applyLayout();
   document.querySelectorAll(".view-tab").forEach(t => {{
     const on = t.dataset.view === v; t.classList.toggle("active", on); t.setAttribute("aria-selected", on);
   }});
@@ -2682,10 +2753,14 @@ layoutToggle.id = "layoutToggle"; layoutToggle.className = "seg"; layoutToggle.s
   const b = document.createElement("button"); b.type = "button"; b.className = "pill"; b.dataset.l = v; b.textContent = label;
   b.addEventListener("click", () => setLayout(v)); layoutToggle.appendChild(b);
 }});
+function applyLayout() {{
+  const list = effectiveLayout() === "list";
+  document.getElementById("jobsTable").classList.toggle("list", list);
+  document.body.classList.toggle("list-layout", list);
+}}
 function setLayout(v, render = true) {{
   layout = v;
-  document.getElementById("jobsTable").classList.toggle("list", v === "list");
-  document.body.classList.toggle("list-layout", v === "list");
+  applyLayout();
   layoutToggle.querySelectorAll(".pill").forEach(b => {{ const on = b.dataset.l === v; b.classList.toggle("active", on); b.setAttribute("aria-pressed", on); }});
   if (!render) return;
   try {{ localStorage.setItem("fram_layout", v); }} catch (e) {{}}
