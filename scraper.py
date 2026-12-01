@@ -1574,7 +1574,8 @@ def generate_html(jobs: list[dict]) -> None:
     firm_aliases_json = json.dumps(_firm_aliases(jobs), ensure_ascii=False).replace("</", "<\\/")
     functions_json = json.dumps(FUNCTIONS)
     fram     = fram_picks_for(jobs)
-    by_date  = sorted(jobs, key=lambda j: (j.get("date_posted") or "")[:10], reverse=True)   # newest first; undated last
+    by_firm  = sorted(jobs, key=lambda j: (j.get("firm") or j["company"]).lower())
+    by_date  = sorted(by_firm, key=lambda j: (j.get("date_posted") or "")[:10], reverse=True)   # newest first, then company A-Z; undated last
     rows     = _rows_html(by_date, {_norm_url(p["job"]["url"]) for p in fram})
     fram_html = _featured_strip_html(fram)
     featured_n = len(fram)
@@ -1792,8 +1793,8 @@ def generate_html(jobs: list[dict]) -> None:
   #tableBody td[colspan] {{ grid-column: 1 / -1; }}
   #jobsTable.hide-date td:nth-child(4) {{ display: none; }}
   /* cards: seniority and sector stay as tags in the card; their own cells and sort buttons are list-only */
-  #jobsTable:not(.list) td:nth-child(5), #jobsTable:not(.list) td:nth-child(6),
-  #jobsTable:not(.list) th[data-col="4"], #jobsTable:not(.list) th[data-col="5"] {{ display: none; }}
+  #jobsTable:not(.list) td:nth-child(6), #jobsTable:not(.list) th[data-col="5"] {{ display: none; }}
+  #jobsTable td:nth-child(5), #jobsTable th[data-col="4"] {{ display: none !important; }}   /* seniority cell: kept for search, not shown */
   #jobsTable thead {{ right: 9rem; }}   /* leave room for the List / Cards toggle */
 
   /* ── List layout (default): one ~48px row per role, columns aligned to the header row, thin dividers ── */
@@ -1801,8 +1802,8 @@ def generate_html(jobs: list[dict]) -> None:
   #jobsTable.list thead {{ position: static; width: 100%; }}
   #jobsTable.list thead tr::before {{ content: none; }}
   #jobsTable.list thead tr, #jobsTable.list #tableBody tr {{
-    display: grid; grid-template-columns: minmax(0, 2.6fr) minmax(0, 1.5fr) minmax(0, 1.2fr) minmax(0, 1.35fr) minmax(0, 1.15fr) 8.4rem;
-    grid-template-areas: "title firm loc sen sec date"; column-gap: 1rem; align-items: center; padding: 0 1.1rem; }}
+    display: grid; grid-template-columns: minmax(0, 2.8fr) minmax(0, 1.7fr) minmax(0, 1.35fr) minmax(0, 1.3fr) 8.4rem;
+    grid-template-areas: "title firm loc sec date"; column-gap: 1rem; align-items: center; padding: 0 1.1rem; }}
   #jobsTable.list thead tr {{ gap: 0 1rem; min-height: 2.4rem; background: #fcfbfd; border-bottom: 1px solid var(--line); }}
   #jobsTable.list th {{ padding: .2rem 0; border-radius: 0; background: none; font-size: .64rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
                         color: var(--muted); text-align: left; justify-self: start; }}
@@ -1811,7 +1812,6 @@ def generate_html(jobs: list[dict]) -> None:
   #jobsTable.list th:nth-child(2), #jobsTable.list td:nth-child(2) {{ grid-area: firm; }}
   #jobsTable.list th:nth-child(3), #jobsTable.list td:nth-child(3) {{ grid-area: loc; }}
   #jobsTable.list th:nth-child(4), #jobsTable.list td:nth-child(4) {{ grid-area: date; }}
-  #jobsTable.list th:nth-child(5), #jobsTable.list td:nth-child(5) {{ grid-area: sen; }}
   #jobsTable.list th:nth-child(6), #jobsTable.list td:nth-child(6) {{ grid-area: sec; }}
   #jobsTable.list.hide-date th[data-col="3"], #jobsTable.list.hide-date td:nth-child(4) {{ display: block; }}
   #jobsTable.list #tableBody {{ gap: 0; }}
@@ -1828,14 +1828,15 @@ def generate_html(jobs: list[dict]) -> None:
   #jobsTable.list #tableBody td:nth-child(4) {{ padding-top: .55rem; color: var(--muted); font-size: .76rem; overflow: visible; text-overflow: clip; }}
   #jobsTable.list th[data-col="3"] {{ white-space: nowrap; overflow: visible; }}
   #jobsTable.list .dp {{ display: none; }}
-  #jobsTable.list .row-star {{ font-size: .75rem; margin-right: .3rem; }}
+  #jobsTable.list .row-new {{ vertical-align: 1px; }}
   body.list-layout #dateToggle {{ display: none; }}   /* the list always shows the date column */
 
   /* ── List / Cards toggle (end of the "Showing N roles" line) ── */
   #layoutToggle {{ margin-left: auto; }}
   #layoutToggle .pill {{ padding: .3rem .7rem; font-size: .74rem; }}
   body.dir-view #layoutToggle {{ display: none; }}
-  .row-star {{ color: var(--purple); margin-right: .35rem; font-size: .85rem; }}
+  .row-new {{ display: inline-block; vertical-align: 2px; margin-right: .45rem; padding: .08rem .38rem; border-radius: 999px; background: var(--purple-100);
+              color: var(--purple); font-family: var(--font-body); font-size: .6rem; font-weight: 700; letter-spacing: .02em; line-height: 1.4; }}
   .tag {{ display: inline-flex; align-items: center; gap: .25rem; font-size: .7rem; font-weight: 500; color: var(--tag-fg); background: var(--tag-bg);
           border-radius: 5px; padding: .28rem .55rem; white-space: nowrap; }}
   .tag.loc svg {{ color: #a99bbb; }}
@@ -2097,7 +2098,7 @@ document.getElementById("gate-btn").addEventListener("click", openBoard);
 
   <footer>
     <span>iConnections &times; Fram &middot; Alternative investment job board &middot; Updated {updated}</span>
-    <span class="legend"><span class="row-star">&#9733;</span> Posted in the past 30 days</span>
+    <span class="legend"><span class="row-new">New</span> Posted in the past 7 days</span>
   </footer>
 
 </main>
@@ -2704,11 +2705,11 @@ setLayout(layout, false);   // apply the remembered choice before the first rend
   filterBar.appendChild(btn);
 }})();
 
-// ── Purple star on roles posted in the past 30 days (measured from the visitor's date) ──
+// ── Small "New" bubble on roles posted in the past 7 days (measured from the visitor's date) ──
 Array.from(tableBody.rows).forEach(r => {{
-  if (r.dataset.company === undefined || !inRange(r, 30)) return;
-  const star = document.createElement("span"); star.className = "row-star"; star.textContent = "★"; star.title = "Posted in the past 30 days";
-  r.cells[0].insertBefore(star, r.cells[0].firstChild);
+  if (r.dataset.company === undefined || !inRange(r, 7)) return;
+  const tag = document.createElement("span"); tag.className = "row-new"; tag.textContent = "New"; tag.title = "Posted in the past 7 days";
+  r.cells[0].insertBefore(tag, r.cells[0].firstChild);
 }});
 if (location.hash === "#directory") setView("dir"); else if (location.hash === "#featured") setView("featured"); else filterTable();
 
@@ -2732,12 +2733,17 @@ document.querySelectorAll("th[data-col]").forEach(th => {{
 
 function sortTableByCol(col, asc) {{
   const rows = Array.from(tableBody.rows);
+  const key = (r, c) => {{ const cell = r.cells[c], v = (cell.dataset.sort !== undefined ? cell.dataset.sort : cell.textContent).trim().toLowerCase();
+                           return v === "not specified" || v === "not classified" ? "" : v; }};
+  const firmAZ = (a, b) => key(a, 1).localeCompare(key(b, 1));
+  const newest = (a, b) => key(b, 3).localeCompare(key(a, 3));
   rows.sort((a, b) => {{
-    const key = r => {{ const c = r.cells[col], v = (c.dataset.sort !== undefined ? c.dataset.sort : c.textContent).trim().toLowerCase();
-                        return v === "not specified" || v === "not classified" ? "" : v; }};
-    const ta = key(a), tb = key(b);
+    const ta = key(a, col), tb = key(b, col);
     if (!ta !== !tb) return ta ? -1 : 1;   // blanks (no date, no seniority …) stay at the bottom either way
-    return asc ? ta.localeCompare(tb) : tb.localeCompare(ta);
+    const d = asc ? ta.localeCompare(tb) : tb.localeCompare(ta);
+    if (d) return d;
+    // ties: company A-Z (or, when sorting by company, newest first)
+    return col === 1 ? newest(a, b) : firmAZ(a, b);
   }});
   rows.forEach(r => tableBody.appendChild(r));
   page = 1;
