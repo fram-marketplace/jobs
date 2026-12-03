@@ -2105,7 +2105,7 @@ document.getElementById("gate-btn").addEventListener("click", openBoard);
   <div class="header-inner">
     <img class="logo-ic" src="assets/iconnections_logo_white.png" alt="iConnections" />
     <span class="divider"></span>
-    <img class="logo-fram" src="https://raw.githubusercontent.com/kamitchell588/allocator-jobs/main/Fram_F_Logo_WhitePNG%20(1).png" alt="FRAM Partners" />
+    <img class="logo-fram" src="https://raw.githubusercontent.com/fram-marketplace/allocator-jobs/main/Fram_F_Logo_WhitePNG%20(1).png" alt="FRAM Partners" />
     <span class="crumb">Alternative Investment Talent</span>
     <a class="dash-link" href="overview.html">Dashboard</a>
   </div>
@@ -2127,7 +2127,7 @@ document.getElementById("gate-btn").addEventListener("click", openBoard);
     <div class="hero-updated">Updated {updated_day}</div>
     <div class="hero-powered">
       <span>Powered by</span>
-      <img src="https://raw.githubusercontent.com/kamitchell588/allocator-jobs/main/Fram_F_Logo_WhitePNG%20(1).png" alt="FRAM Partners" />
+      <img src="https://raw.githubusercontent.com/fram-marketplace/allocator-jobs/main/Fram_F_Logo_WhitePNG%20(1).png" alt="FRAM Partners" />
     </div>
   </section>
 
@@ -3040,7 +3040,7 @@ def generate_overview_html(jobs: list[dict]) -> None:
 <header><div class="hi">
   <img class="ic" src="assets/iconnections_logo_white.png" alt="iConnections" />
   <span class="div"></span>
-  <img class="fr" src="https://raw.githubusercontent.com/kamitchell588/allocator-jobs/main/Fram_F_Logo_WhitePNG%20(1).png" alt="FRAM Partners" />
+  <img class="fr" src="https://raw.githubusercontent.com/fram-marketplace/allocator-jobs/main/Fram_F_Logo_WhitePNG%20(1).png" alt="FRAM Partners" />
   <a class="back" href="dashboard.html">&larr; Back to jobs</a>
 </div></header>
 <main>
@@ -3280,7 +3280,7 @@ def generate_admin_html(jobs: list[dict]) -> None:
 
 <header>
   <div class="header-inner">
-    <img class="logo-fram" src="https://raw.githubusercontent.com/kamitchell588/allocator-jobs/main/Fram_F_Logo_WhitePNG%20(1).png" alt="FRAM Partners" />
+    <img class="logo-fram" src="https://raw.githubusercontent.com/fram-marketplace/allocator-jobs/main/Fram_F_Logo_WhitePNG%20(1).png" alt="FRAM Partners" />
     <span class="divider"></span>
     <img class="logo-ic" src="assets/iconnections_logo_white.png" alt="iConnections" />
   </div>
@@ -3406,7 +3406,7 @@ function showToast(msg, color) {{
 }}
 
 // ── GitHub API helpers ──
-const REPO = "kamitchell588/allocator-jobs";
+const REPO = "fram-marketplace/allocator-jobs";
 function ghHeaders() {{
   return {{
     "Authorization": "Bearer " + (sessionStorage.getItem("gh_token") || ""),

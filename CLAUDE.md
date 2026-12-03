@@ -61,7 +61,7 @@ To add a new dataset: add its ID to this list in `scraper.py`. All datasets go t
 - Admin panel login requires password + GitHub token (entered at login screen)
 
 ## GitHub / CI
-- Repo: `kamitchell588/allocator-jobs`
+- Repo: `fram-marketplace/allocator-jobs` (moved from `kamitchell588/allocator-jobs`; public site: `https://fram-marketplace.github.io/allocator-jobs/dashboard.html`)
 - Workflow: `.github/workflows/refresh.yml` — triggered from admin panel "↻ Refresh Jobs" button
 - Actions bot needs `permissions: contents: write` in workflow yml
 - Workflow does `git pull --rebase origin main` before push to avoid race conditions
@@ -70,7 +70,7 @@ To add a new dataset: add its ID to this list in `scraper.py`. All datasets go t
 - GitHub token needs `repo` + `workflow` scopes
 - When regenerating token, update TWO places:
   1. `.env`: `sed -i '' 's/GH_TOKEN=.*/GH_TOKEN=newtoken/' /Users/katiemitchell/allocator-jobs/.env`
-  2. Git remote: `git remote set-url origin https://newtoken@github.com/kamitchell588/allocator-jobs.git`
+  2. Git remote: `git remote set-url origin https://newtoken@github.com/fram-marketplace/allocator-jobs.git`
 - Never paste token in chat — use `!` prefix to run commands locally
 
 ## Running locally
