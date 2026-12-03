@@ -1639,6 +1639,7 @@ def generate_html(jobs: list[dict]) -> None:
     fram_html = _featured_strip_html(fram)
     featured_n = len(fram)
     updated  = datetime.now().strftime("%B %d, %Y at %I:%M %p")
+    updated_day = datetime.now().strftime("%B %d, %Y")   # banner shows the date only
 
     html = f"""<!DOCTYPE html>
 <html lang="en">
@@ -1697,22 +1698,26 @@ def generate_html(jobs: list[dict]) -> None:
   .page {{ max-width: 1560px; margin: 0 auto; padding: 1.9rem 2.4rem 3rem; }}
 
   /* ── Hero ── */
-  .hero {{ position: relative; overflow: hidden; border-radius: 14px; color: #fff; padding: 2.1rem 2.2rem;
+  .hero {{ position: relative; overflow: hidden; border-radius: 14px; color: #fff; padding: 2.1rem 2.2rem 1.5rem;
            background: radial-gradient(ellipse at 88% 100%, var(--glow) 0, rgba(0,0,0,0) 58%), linear-gradient(110deg, var(--deep), var(--deep-2));
-           display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 2rem; align-items: center; }}
+           display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "main stats" "updated powered"; column-gap: 3rem; row-gap: 1.6rem; }}
   .hero::after {{ content: ""; position: absolute; right: -120px; top: -160px; width: 520px; height: 520px; border-radius: 50%;
                   border: 1px solid rgba(255,255,255,.06); box-shadow: 0 0 0 60px rgba(255,255,255,.015), 0 0 0 130px rgba(255,255,255,.012); pointer-events: none; }}
+  .hero > * {{ position: relative; z-index: 1; }}
+  .hero-main {{ grid-area: main; align-self: center; }}
   .eyebrow {{ font-size: .68rem; font-weight: 700; letter-spacing: .17em; text-transform: uppercase; color: #b9a7d6; }}
   .hero h1 {{ font-family: var(--font-display); font-weight: 600; font-size: clamp(1.7rem, 3.2vw, 2.35rem); line-height: 1.12; letter-spacing: -.035em; margin: .7rem 0 .65rem; }}
   .hero p {{ color: rgba(255,255,255,.74); font-size: .9rem; line-height: 1.6; max-width: 560px; }}
-  .hero-stats {{ display: flex; gap: 2.2rem; flex-wrap: wrap; margin-top: 1.4rem; }}
-  .hero-stats div {{ display: flex; flex-direction: column; gap: .15rem; }}
-  .hero-stats b {{ font-family: var(--font-display); font-size: 1.45rem; font-weight: 700; letter-spacing: -.02em; }}
-  .hero-stats span {{ font-size: .72rem; color: rgba(255,255,255,.6); letter-spacing: .04em; }}
-  .hero-side {{ position: relative; z-index: 1; border-left: 1px solid rgba(255,255,255,.16); padding-left: 1.8rem; }}
-  .hero-side .powered {{ font-size: .64rem; letter-spacing: .16em; text-transform: uppercase; color: rgba(255,255,255,.55); font-weight: 600; }}
-  .hero-side img {{ height: 34px; display: block; margin: .6rem 0 .8rem; }}
-  .hero-side p {{ font-size: .8rem; line-height: 1.6; color: rgba(255,255,255,.72); }}
+  /* stats: a vertical list on the right, number then label */
+  .hero-stats {{ grid-area: stats; align-self: center; justify-self: start; margin-left: clamp(1rem, 4vw, 5rem); display: flex; flex-direction: column; gap: .9rem; min-width: 230px;
+                 border-left: 1px solid rgba(255,255,255,.16); padding-left: 1.8rem; }}
+  .hero-stats div {{ display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: baseline; gap: .7rem; }}
+  .hero-stats dd {{ font-family: var(--font-display); font-size: 1.6rem; font-weight: 700; letter-spacing: -.02em; line-height: 1; min-width: 3.2rem; }}
+  .hero-stats dt {{ font-size: .74rem; color: rgba(255,255,255,.62); letter-spacing: .03em; }}
+  .hero-updated {{ grid-area: updated; align-self: end; font-size: .72rem; color: rgba(255,255,255,.55); letter-spacing: .03em; }}
+  .hero-powered {{ grid-area: powered; align-self: end; justify-self: end; display: flex; align-items: center; gap: .7rem; }}
+  .hero-powered span {{ font-size: .6rem; letter-spacing: .16em; text-transform: uppercase; color: rgba(255,255,255,.55); font-weight: 600; }}
+  .hero-powered img {{ height: 24px; display: block; }}
 
   /* ── Board + sidebar ── */
   .layout {{ display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 1.6rem; margin-top: 1.75rem; align-items: start; }}
@@ -2033,8 +2038,9 @@ def generate_html(jobs: list[dict]) -> None:
     .side .feat-tile {{ flex: 0 0 250px; width: auto; }}
   }}
   @media (max-width: 1080px) {{
-    .hero {{ grid-template-columns: minmax(0, 1fr); }}
-    .hero-side {{ border-left: 0; border-top: 1px solid rgba(255,255,255,.16); padding: 1.2rem 0 0; }}
+    .hero {{ grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "main main" "stats stats" "updated powered"; row-gap: 1.3rem; }}
+    .hero-stats {{ flex-direction: row; flex-wrap: wrap; gap: 1.6rem; border-left: 0; padding-left: 0; min-width: 0; margin-left: 0; }}
+    .hero-stats div {{ flex-direction: column-reverse; align-items: flex-start; gap: .25rem; }}
   }}
   @media (max-width: 640px) {{
     header {{ padding: 0 1rem; }}
@@ -2042,10 +2048,13 @@ def generate_html(jobs: list[dict]) -> None:
     .header-inner .dash-link {{ margin-left: auto; }}
     .page {{ padding: 1rem 1rem 2rem; }}
     .hero {{ padding: 1.5rem 1.3rem; }}
-    .hero-stats {{ gap: 1.3rem; }}
-    .hero-stats b {{ font-size: 1.2rem; }}
-    .hero-side p {{ display: none; }}
-    .hero-side img {{ margin-bottom: 0; height: 28px; }}
+    .hero-stats {{ display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }}
+    .hero-stats dd {{ font-size: 1.25rem; min-width: 0; }}
+    .hero-stats dt {{ font-size: .68rem; line-height: 1.35; }}
+    .hero-updated {{ white-space: nowrap; font-size: .68rem; }}
+    .hero-powered {{ gap: .45rem; }}
+    .hero-powered span {{ font-size: .54rem; letter-spacing: .12em; }}
+    .hero-powered img {{ height: 18px; }}
     .pill-row {{ padding-left: 1rem; padding-right: 1rem; }}
     .ask {{ padding: 0 1rem 1rem; }}
     .ask-box {{ flex-wrap: wrap; padding: .4rem .4rem .4rem .85rem; }}
@@ -2096,7 +2105,7 @@ document.getElementById("gate-btn").addEventListener("click", openBoard);
   <div class="header-inner">
     <img class="logo-ic" src="assets/iconnections_logo_white.png" alt="iConnections" />
     <span class="divider"></span>
-    <img class="logo-fram" src="https://raw.githubusercontent.com/kamitchell588/allocator-jobs/main/Fram_F_Logo_WhitePNG%20(1).png" alt="FRAM Partners" />
+    <img class="logo-fram" src="https://raw.githubusercontent.com/fram-marketplace/allocator-jobs/main/Fram_F_Logo_WhitePNG%20(1).png" alt="FRAM Partners" />
     <span class="crumb">Alternative Investment Talent</span>
     <a class="dash-link" href="overview.html">Dashboard</a>
   </div>
@@ -2105,20 +2114,20 @@ document.getElementById("gate-btn").addEventListener("click", openBoard);
 <main class="page">
 
   <section class="hero">
-    <div style="position:relative;z-index:1;">
+    <div class="hero-main">
       <div class="eyebrow">iConnections &times; Fram &middot; Alternative Investment Talent</div>
       <h1>Alternative Investment Jobs</h1>
       <p>Investment roles across private markets, hedge funds, endowments, pensions, family offices and sovereign wealth funds in the US &amp; Canada.</p>
-      <div class="hero-stats">
-        <div><b>{stats["total"]}</b><span>open roles</span></div>
-        <div><b>{stats["orgs"]}</b><span>organizations</span></div>
-        <div><b id="heroNew">&ndash;</b><span>posted in the past 7 days</span></div>
-      </div>
     </div>
-    <div class="hero-side">
-      <div class="powered">Powered by</div>
-      <img src="https://raw.githubusercontent.com/kamitchell588/allocator-jobs/main/Fram_F_Logo_WhitePNG%20(1).png" alt="FRAM Partners" />
-      <p>Roles gathered daily from firm career sites and filtered by Fram for allocator and investment positions. Updated {updated}.</p>
+    <dl class="hero-stats">
+      <div><dt>open roles</dt><dd>{stats["total"]}</dd></div>
+      <div><dt>organizations</dt><dd>{stats["orgs"]}</dd></div>
+      <div><dt>posted in the past 7 days</dt><dd id="heroNew">&ndash;</dd></div>
+    </dl>
+    <div class="hero-updated">Updated {updated_day}</div>
+    <div class="hero-powered">
+      <span>Powered by</span>
+      <img src="https://raw.githubusercontent.com/fram-marketplace/allocator-jobs/main/Fram_F_Logo_WhitePNG%20(1).png" alt="FRAM Partners" />
     </div>
   </section>
 
@@ -3031,7 +3040,7 @@ def generate_overview_html(jobs: list[dict]) -> None:
 <header><div class="hi">
   <img class="ic" src="assets/iconnections_logo_white.png" alt="iConnections" />
   <span class="div"></span>
-  <img class="fr" src="https://raw.githubusercontent.com/kamitchell588/allocator-jobs/main/Fram_F_Logo_WhitePNG%20(1).png" alt="FRAM Partners" />
+  <img class="fr" src="https://raw.githubusercontent.com/fram-marketplace/allocator-jobs/main/Fram_F_Logo_WhitePNG%20(1).png" alt="FRAM Partners" />
   <a class="back" href="dashboard.html">&larr; Back to jobs</a>
 </div></header>
 <main>
@@ -3271,7 +3280,7 @@ def generate_admin_html(jobs: list[dict]) -> None:
 
 <header>
   <div class="header-inner">
-    <img class="logo-fram" src="https://raw.githubusercontent.com/kamitchell588/allocator-jobs/main/Fram_F_Logo_WhitePNG%20(1).png" alt="FRAM Partners" />
+    <img class="logo-fram" src="https://raw.githubusercontent.com/fram-marketplace/allocator-jobs/main/Fram_F_Logo_WhitePNG%20(1).png" alt="FRAM Partners" />
     <span class="divider"></span>
     <img class="logo-ic" src="assets/iconnections_logo_white.png" alt="iConnections" />
   </div>
@@ -3397,7 +3406,7 @@ function showToast(msg, color) {{
 }}
 
 // ── GitHub API helpers ──
-const REPO = "kamitchell588/allocator-jobs";
+const REPO = "fram-marketplace/allocator-jobs";
 function ghHeaders() {{
   return {{
     "Authorization": "Bearer " + (sessionStorage.getItem("gh_token") || ""),
